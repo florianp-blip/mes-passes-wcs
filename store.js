@@ -143,20 +143,30 @@
     for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => v && v.id && s.add(v.id));
     return [...s].filter(id => /^[A-Za-z0-9_-]{8,64}$/.test(id));
   }
+  // Sauvegarde découpée en parties d'environ 100 Mo : chaque partie contient toute la liste et une partie des vidéos.
+  const PARTB = 100 * 1048576;
   async function exportBackup(onp) {
     await ready;
     const cols = {};
     for (const [c, m] of Object.entries(M)) { const o = {}; for (const r of m.values()) if (r.data) o[r.id] = r.data; if (Object.keys(o).length) cols[c] = o; }
-    const c = await cacheP(), files = [], videos = {}, missing = [];
+    const c = await cacheP(), vids = []; let missing = 0;
     for (const id of videoIds()) {
-      const r = await c.match(vkey(id)); if (!r) { missing.push(id); continue; }
-      const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4', name = `videos/${id}.${extOf(type)}`;
-      files.push({ name, blob: b }); videos[id] = { file: name, type, size: b.size };
+      const r = await c.match(vkey(id)); if (!r) { missing++; continue; }
+      const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4';
+      vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` });
     }
-    const json = { app: 'mes-passes-wcs', v: 1, exportedAt: new Date().toISOString(), cols, videos };
-    files.unshift({ name: 'mes-passes.json', blob: new Blob([JSON.stringify(json)], { type: 'application/json' }) });
-    const zip = await WCSZip.make(files, onp);
-    return { blob: zip, passes: Object.keys(cols.passes || {}).length, videos: Object.keys(videos).length, missing: missing.length };
+    const groups = []; let g = null;
+    for (const v of vids) { if (!g || (g.size + v.blob.size > PARTB && g.vids.length)) { g = { vids: [], size: 0 }; groups.push(g); } g.vids.push(v); g.size += v.blob.size; }
+    if (!groups.length) groups.push({ vids: [], size: 0 });
+    const stamp = new Date().toISOString(), n = groups.length, total = vids.reduce((a, v) => a + v.blob.size, 0) || 1, parts = [];
+    let before = 0;
+    for (const [k, gr] of groups.entries()) {
+      const videos = {}; gr.vids.forEach(v => { videos[v.id] = { file: v.name, type: v.type, size: v.blob.size }; });
+      const json = { app: 'mes-passes-wcs', v: 1, exportedAt: stamp, part: n > 1 ? { n: k + 1, of: n } : undefined, cols, videos };
+      const zip = await WCSZip.make([{ name: 'mes-passes.json', blob: new Blob([JSON.stringify(json)], { type: 'application/json' }) }, ...gr.vids.map(v => ({ name: v.name, blob: v.blob }))], f => onp && onp((before + f * gr.size) / total));
+      before += gr.size; parts.push({ blob: zip, n: k + 1, of: n });
+    }
+    return { parts, size: parts.reduce((a, p) => a + p.blob.size, 0), passes: Object.keys(cols.passes || {}).length, videos: vids.length, missing };
   }
   async function importBackup(file, onp) {
     const entries = await WCSZip.read(file);
@@ -191,7 +201,8 @@
     }
     if (items.length) await writeMany(items);
     try { navigator.storage && navigator.storage.persist && await navigator.storage.persist(); } catch (e) { }
-    return { passes: np, videos: nv, kept };
+    const part = json.part && +json.part.of > 1 ? { n: +json.part.n, of: +json.part.of, stamp: String(json.exportedAt || '') } : null;
+    return { passes: np, videos: nv, kept, part };
   }
   async function storageInfo() {
     const o = { usage: null, quota: null, persisted: null };

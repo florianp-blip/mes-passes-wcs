@@ -31,39 +31,57 @@
 
   async function make() {
     if (busy) return; busy = true; made = null;
-    $('#bk-make').disabled = true; $('#bk-save').hidden = true; msg($('#bk-msg'), 'Préparation de la sauvegarde…'); bar($('#bk-prog'), 0);
+    $('#bk-make').disabled = true; $('#bk-parts').innerHTML = ''; msg($('#bk-msg'), 'Préparation de la sauvegarde…'); bar($('#bk-prog'), 0);
     try {
-      const r = await WCSStore.exportBackup(f => bar($('#bk-prog'), f));
-      made = { blob: r.blob, name: `mes-passes-wcs-${dayStamp()}.zip` };
-      msg($('#bk-msg'), `Sauvegarde prête : ${r.passes} passe${r.passes > 1 ? 's' : ''}, ${r.videos} vidéo${r.videos > 1 ? 's' : ''} (${size(r.blob.size)}).${r.missing ? ` ${r.missing} vidéo${r.missing > 1 ? 's absentes' : ' absente'} de cet appareil n’y ${r.missing > 1 ? 'sont' : 'est'} pas.` : ''} Touche « Enregistrer le fichier », puis « Enregistrer dans Fichiers ».`);
-      $('#bk-save').hidden = false;
+      const r = await WCSStore.exportBackup(f => bar($('#bk-prog'), f)), day = dayStamp();
+      made = r.parts.map(p => ({ blob: p.blob, name: p.of > 1 ? `mes-passes-wcs-${day}-partie-${p.n}-sur-${p.of}.zip` : `mes-passes-wcs-${day}.zip`, done: false }));
+      const many = made.length > 1;
+      $('#bk-parts').innerHTML = made.map((p, k) => `<button class="btn wide" data-part="${k}">${many ? `Enregistrer la partie ${k + 1} sur ${made.length} (${size(p.blob.size)})` : `Enregistrer le fichier (${size(p.blob.size)})`}</button>`).join('');
+      msg($('#bk-msg'), `Sauvegarde prête : ${r.passes} passe${r.passes > 1 ? 's' : ''}, ${r.videos} vidéo${r.videos > 1 ? 's' : ''}${many ? `, en ${made.length} fichiers` : ''}.${r.missing ? ` ${r.missing} vidéo${r.missing > 1 ? 's absentes' : ' absente'} de cet appareil n’y ${r.missing > 1 ? 'sont' : 'est'} pas.` : ''} Touche ${many ? 'chaque partie' : 'le bouton'}, puis « Enregistrer dans Fichiers ».`);
     } catch (e) { msg($('#bk-msg'), (e && e.message) || 'Sauvegarde impossible.', true); }
     bar($('#bk-prog'), null); $('#bk-make').disabled = false; busy = false;
   }
-  async function save() {
-    if (!made) return;
+  async function save(k, btn) {
+    const p = made && made[k]; if (!p) return;
+    btn.disabled = true;
     try {
-      await WCSStore.saveFile(made.blob, made.name);
-      await WCSStore.setMeta('lastBackup', Date.now());
-      msg($('#bk-msg'), `Fichier « ${made.name} » envoyé. Range-le dans Fichiers ou iCloud Drive pour pouvoir le réimporter.`);
-      refresh();
+      await WCSStore.saveFile(p.blob, p.name);
+      p.done = true; btn.classList.add('done'); btn.textContent = made.length > 1 ? `✓ Partie ${k + 1} sur ${made.length} enregistrée` : '✓ Fichier enregistré';
+      const left = made.filter(x => !x.done).length;
+      if (!left) { await WCSStore.setMeta('lastBackup', Date.now()); msg($('#bk-msg'), 'Sauvegarde enregistrée. Range les fichiers dans Fichiers ou iCloud Drive pour pouvoir les réimporter.'); refresh(); }
+      else msg($('#bk-msg'), `Plus que ${left} partie${left > 1 ? 's' : ''} à enregistrer.`);
     } catch (e) { if (!(e && e.code === 'declined')) msg($('#bk-msg'), 'Enregistrement impossible : réessaie.', true); }
+    btn.disabled = false;
   }
-  async function imp(file) {
-    if (!file || busy) return; busy = true;
-    msg($('#bk-imsg'), `Import de « ${file.name} »…`); bar($('#bk-iprog'), 0);
-    try {
-      const r = await WCSStore.importBackup(file, f => bar($('#bk-iprog'), f));
-      msg($('#bk-imsg'), `Importé : ${r.passes} passe${r.passes > 1 ? 's' : ''} et ${r.videos} vidéo${r.videos > 1 ? 's' : ''}.${r.kept ? ` ${r.kept} fiche${r.kept > 1 ? 's' : ''} plus récente${r.kept > 1 ? 's' : ''} sur ce téléphone ${r.kept > 1 ? 'ont' : 'a'} été gardée${r.kept > 1 ? 's' : ''}.` : ''}`);
-    } catch (e) { msg($('#bk-imsg'), (e && e.message) || 'Import impossible.', true); }
+  async function imp(files) {
+    files = [...(files || [])].filter(Boolean);
+    if (!files.length || busy) return; busy = true;
+    const parts = new Map(); let np = 0, nv = 0, kept = 0, fails = [];
+    const total = files.reduce((a, f) => a + f.size, 0) || 1; let before = 0;
+    for (const [i, file] of files.entries()) {
+      msg($('#bk-imsg'), files.length > 1 ? `Import du fichier ${i + 1} sur ${files.length}…` : `Import de « ${file.name} »…`);
+      try {
+        const r = await WCSStore.importBackup(file, f => bar($('#bk-iprog'), (before + f * file.size) / total));
+        np = Math.max(np, r.passes); nv += r.videos; kept = Math.max(kept, r.kept);
+        if (r.part) { const k = r.part.stamp + '|' + r.part.of; if (!parts.has(k)) parts.set(k, { of: r.part.of, got: new Set(await WCSStore.getMeta('parts:' + k) || []) }); const e = parts.get(k); e.got.add(r.part.n); await WCSStore.setMeta('parts:' + k, [...e.got]); }
+      } catch (e) { fails.push(`« ${file.name} » : ${(e && e.message) || 'import impossible'}`); }
+      before += file.size;
+    }
+    let t = np || nv ? `Importé : ${np} passe${np > 1 ? 's' : ''} et ${nv} vidéo${nv > 1 ? 's' : ''}.` : '';
+    if (kept) t += ` ${kept} fiche${kept > 1 ? 's' : ''} plus récente${kept > 1 ? 's' : ''} sur ce téléphone ${kept > 1 ? 'ont' : 'a'} été gardée${kept > 1 ? 's' : ''}.`;
+    for (const e of parts.values()) {
+      const miss = []; for (let n = 1; n <= e.of; n++) if (!e.got.has(n)) miss.push(n);
+      t += miss.length ? ` Parties importées : ${e.got.size} sur ${e.of}. Il manque la partie${miss.length > 1 ? 's' : ''} ${miss.join(', ')}.` : ` Les ${e.of} parties sont importées.`;
+    }
+    if (fails.length) t += ' ' + fails.join(' ');
+    msg($('#bk-imsg'), t.trim() || 'Rien à importer.', !!fails.length && !np && !nv);
     bar($('#bk-iprog'), null); busy = false; $('#bk-file').value = ''; refresh().catch(() => { });
   }
-
   $('#b-bk').addEventListener('click', open);
   $('#bk-back').addEventListener('click', close);
   $('#bk-make').addEventListener('click', make);
-  $('#bk-save').addEventListener('click', save);
-  $('#bk-file').addEventListener('change', e => imp(e.target.files && e.target.files[0]));
+  $('#bk-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) save(+b.dataset.part, b); });
+  $('#bk-file').addEventListener('change', e => imp(e.target.files));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bk').hidden) close(); });
   WCSStore.ready.then(due);
 

@@ -168,6 +168,7 @@ button.bar{cursor:pointer}
 .gimg{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;background:#000;overflow:hidden;pointer-events:none}.gimg img,.gimg video{display:block;width:100%;height:100%;object-fit:cover}.gimg.ok::after{content:'✓';position:absolute;right:6px;bottom:6px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
 .gt{font-size:14px;font-weight:600;line-height:1.25;padding:0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.gs{font-size:12px;color:var(--mute);padding:0 4px 4px}
 .gh{font-size:18px;margin:22px 0 4px}
+.zparts{display:grid;gap:8px;margin-top:10px}.zparts:empty{display:none}.zparts .btn.done{background:var(--soft);color:var(--lv1)}
 .offcard{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.offcard div{display:grid;gap:2px;flex:1 1 200px}.offcard b{font-size:15px}.offcard span{font-size:13px;color:var(--mute)}.offauto{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}.offauto input{width:20px;height:20px;accent-color:var(--acc);margin:0}
 .voff{flex:none;font-size:12px;font-weight:700;color:var(--lv1)}.voff.dl{color:var(--mute)}.voff:empty{display:none}
 .srow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.srow:first-child{border-top:0}.srow .crow{flex:1;border-top:0}
@@ -181,7 +182,7 @@ button.bar{cursor:pointer}
 .fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(80px + env(safe-area-inset-bottom,0px));z-index:11;width:60px;height:60px;border-radius:50%;border:0;background:var(--acc);color:var(--accink);box-shadow:0 12px 26px -10px rgba(0,0,0,.5);display:grid;place-items:center;cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px);font-size:15px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
 .toast button{flex:none;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
-.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .st h3{margin-bottom:4px}.gimg.ok::after{display:none}
+.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}.gimg.ok::after{display:none}
 @media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
 </style>
 
@@ -248,7 +249,7 @@ button.bar{cursor:pointer}
     <h2 class="vh" id="s-title">Statistiques</h2>
     <div id="s-body"></div>
     <button id="b-export" class="btn ghost wide" hidden>Exporter mes passes (CSV)</button>
-    <section class="st" id="zipw" hidden style="margin-top:28px"><h3>Passer à l’appli autonome</h3><p class="hint">Crée un fichier avec toutes tes passes, leurs réglages (A–B, repères, recadrages) et tes vidéos, à importer dans l’appli autonome. Fais-le en wifi : les vidéos sont récupérées une par une.</p><button id="b-zip" class="btn wide">Exporter tout (.zip)</button><div id="zip-p" class="pbar" hidden style="margin-top:12px"><i></i></div><p id="zip-msg" class="upmsg" hidden></p></section>
+    <section class="st" id="zipw" hidden style="margin-top:28px"><h3>Passer à l’appli autonome</h3><p class="hint">Exporte toutes tes passes, leurs réglages (A–B, repères, recadrages), ta sélection Soirée et tes vidéos, pour les importer dans l’appli autonome. L’export est découpé en plusieurs fichiers d’environ 40 Mo : enregistre-les tous dans Fichiers, puis importe-les ensemble. Fais-le en wifi.</p><button id="b-zip" class="btn wide">Préparer l’export</button><div id="zip-p" class="pbar" hidden style="margin-top:12px"><i></i></div><p id="zip-msg" class="upmsg" hidden></p><div id="zip-parts" class="zparts"></div></section>
   </section>
 </main>
 
@@ -329,11 +330,11 @@ button.bar{cursor:pointer}
       <p id="bk-last" class="hint"></p>
       <button class="btn wide" id="bk-make">Créer une sauvegarde</button>
       <div id="bk-prog" class="pbar" hidden><i></i></div><p id="bk-msg" class="upmsg" hidden></p>
-      <button class="btn wide" id="bk-save" hidden>Enregistrer le fichier</button>
+      <div id="bk-parts" class="zparts"></div>
     </section>
     <section class="st"><h3>Importer une sauvegarde</h3>
-      <p class="hint">Choisis un fichier de sauvegarde (.zip) : celui créé ici, ou celui exporté depuis la version Claude de l’appli. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
-      <label class="btn ghost wide"><input type="file" id="bk-file" class="vh-in" accept=".zip,application/zip">Importer une sauvegarde</label>
+      <p class="hint">Choisis le ou les fichiers de sauvegarde (.zip) : ceux créés ici, ou ceux exportés depuis la version Claude de l’appli. Si la sauvegarde est en plusieurs parties, sélectionne-les toutes en même temps. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
+      <label class="btn ghost wide"><input type="file" id="bk-file" class="vh-in" accept=".zip,application/zip" multiple>Importer une sauvegarde</label>
       <div id="bk-iprog" class="pbar" hidden><i></i></div><p id="bk-imsg" class="upmsg" hidden></p>
     </section>
   </div>
@@ -1059,30 +1060,51 @@ $('#so-sort').addEventListener('change',e=>{store('wcs-ssort',e.target.value);re
 $('#so-clear').onclick=()=>{const prev=soir;saveSoir([]);toast('Sélection vidée','Annuler',()=>saveSoir(prev),6000)};
 $('#b-export').onclick=exportCSV;
 $('#b-zip').onclick=()=>{primeAwake();exportZip()};
+const PARTB=40*1048576;let zipPlan=null;
+const zipSay=(t,bad)=>{const m=$('#zip-msg');m.hidden=!t;m.textContent=t||'';m.classList.toggle('bad',!!bad)},zipBar=f=>{$('#zip-p').hidden=f==null;if(f!=null)$('#zip-p').firstElementChild.style.width=Math.round(f*100)+'%'};
 async function exportZip(){
-  if(zipBusy)return;const d=await (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null);
-  const m=$('#zip-msg'),bar=f=>{$('#zip-p').hidden=f==null;if(f!=null)$('#zip-p').firstElementChild.style.width=Math.round(f*100)+'%'},say=(t,bad)=>{m.hidden=!t;m.textContent=t||'';m.classList.toggle('bad',!!bad)};
-  if(!d){say('Export indisponible dans cette vue.',true);return}
-  zipBusy=true;renderPill();$('#b-zip').disabled=true;bar(0);
+  if(zipBusy)return;zipBusy=true;renderPill();$('#b-zip').disabled=true;zipBar(0);$('#zip-parts').innerHTML='';zipPlan=null;
   try{
-    const ids=allVidIds(),files=[],videos={};let miss=0,i=0;const c=await vcOpen();
-    for(const id of ids){i++;say(`Récupération des vidéos : ${i} sur ${ids.length}… garde l’appli ouverte.`);bar((i-1)/ids.length*0.85);
+    const ids=allVidIds(),c=await vcOpen(),vids=[],mem=new Map();let miss=0,i=0;
+    for(const id of ids){i++;zipSay(`Récupération des vidéos : ${i} sur ${ids.length}… garde l’appli ouverte.`);zipBar((i-1)/ids.length);
       let b=null,type='';
       try{if(c){await fetchOffline(id);const r=await c.match(vkey(id));if(r){b=await r.blob();type=r.headers.get('Content-Type')||b.type}}
-        if(!b){const r=await fetch(vkey(id),{credentials:'same-origin'});if(r.ok){b=await r.blob();type=r.headers.get('Content-Type')||b.type}}}catch(e){b=null}
+        if(!b){const r=await fetch(vkey(id),{credentials:'same-origin'});if(r.ok){b=await r.blob();type=r.headers.get('Content-Type')||b.type;mem.set(id,b)}}}catch(e){b=null}
       if(!b||!b.size){miss++;continue}
-      type=type||'video/mp4';const name=`videos/${id}.${/quicktime/.test(type)?'mov':/webm/.test(type)?'webm':'mp4'}`;files.push({name,blob:b});videos[id]={file:name,type,size:b.size}}
+      vids.push({id,size:b.size,type:type||'video/mp4'})}
+    const parts=[];let curp=null;
+    for(const v of vids){if(!curp||(curp.size+v.size>PARTB&&curp.vids.length)){curp={vids:[],size:0};parts.push(curp)}curp.vids.push(v);curp.size+=v.size}
+    if(!parts.length)parts.push({vids:[],size:0});
+    const dt=new Date();zipPlan={parts,mem,stamp:dt.toISOString(),day:dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')};
+    const n=parts.length;
+    $('#zip-parts').innerHTML=parts.map((pp,k)=>`<button class="btn ghost wide" data-zpart="${k}">Enregistrer la partie ${k+1} sur ${n} (${mb(pp.size)})</button>`).join('');
+    zipSay(`${vids.length} vidéo${vids.length>1?'s':''} prête${vids.length>1?'s':''}${miss?`, ${miss} non récupérée${miss>1?'s':''}`:''}. Touche chaque partie, puis « Enregistrer dans Fichiers ». Range-les toutes dans le même dossier.`);
+  }catch(e){zipSay('Préparation impossible : réessaie avec une meilleure connexion.',true)}
+  zipBusy=false;renderPill();$('#b-zip').disabled=false;zipBar(null);
+}
+async function savePart(k,btn){
+  if(!zipPlan||zipBusy)return;const d=await (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null);
+  if(!d){zipSay('Export indisponible dans cette vue.',true);return}
+  zipBusy=true;btn.disabled=true;const n=zipPlan.parts.length,pp=zipPlan.parts[k];
+  try{
+    zipSay(`Création de la partie ${k+1} sur ${n}…`);const c=await vcOpen(),files=[],videos={};
+    for(const v of pp.vids){let b=zipPlan.mem.get(v.id)||null;if(!b&&c){const r=await c.match(vkey(v.id));if(r)b=await r.blob()}
+      if(!b){const r=await fetch(vkey(v.id),{credentials:'same-origin'});if(r.ok)b=await r.blob()}
+      if(!b)throw new Error('missing');const name=`videos/${v.id}.${/quicktime/.test(v.type)?'mov':/webm/.test(v.type)?'webm':'mp4'}`;files.push({name,blob:b});videos[v.id]={file:name,type:v.type,size:b.size}}
     const strip=o=>{const {id,...r}=o;return r},cols={passes:{},inbox:{},soiree:{liste:{ids:[...soir],updatedAt:Date.now()}}};
     passes.forEach(p=>cols.passes[p.id]=strip(p));inbox.forEach(g=>cols.inbox[g.id]=strip(g));
-    const json={app:'mes-passes-wcs',v:1,exportedAt:new Date().toISOString(),from:'claude',cols,videos};
-    say('Création du fichier…');
-    const zip=await WCSZip.make([{name:'mes-passes.json',blob:new Blob([JSON.stringify(json)],{type:'application/json'})},...files],f=>bar(0.85+f*0.15));
-    const dt=new Date(),day=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
-    say(`Fichier prêt : ${passes.length} passes, ${files.length} vidéo${files.length>1?'s':''} (${mb(zip.size)})${miss?`, ${miss} vidéo${miss>1?'s':''} non récupérée${miss>1?'s':''}`:''}. Choisis « Enregistrer dans Fichiers ».`);
-    try{await d.save({filename:`mes-passes-wcs-${day}.zip`,data:zip})}catch(e){if(!/declin/i.test(e&&e.code||''))say('Enregistrement impossible : réessaie.',true)}
-  }catch(e){say('Export impossible : réessaie avec une meilleure connexion.',true)}
-  zipBusy=false;renderPill();$('#b-zip').disabled=false;bar(null);
+    const json={app:'mes-passes-wcs',v:1,exportedAt:zipPlan.stamp,from:'claude',part:{n:k+1,of:n},cols,videos};
+    const zip=await WCSZip.make([{name:'mes-passes.json',blob:new Blob([JSON.stringify(json)],{type:'application/json'})},...files],f=>zipBar(f));
+    zipBar(null);
+    await d.save({filename:`mes-passes-wcs-${zipPlan.day}-partie-${k+1}-sur-${n}.zip`,data:zip});
+    btn.classList.add('done');btn.textContent=`✓ Partie ${k+1} sur ${n} enregistrée`;
+    const left=[...$('#zip-parts').children].filter(b=>!b.classList.contains('done')).length;
+    zipSay(left?`Plus que ${left} partie${left>1?'s':''} à enregistrer.`:'Toutes les parties sont enregistrées. Dans l’appli autonome : bouton Sauvegarde, puis « Importer une sauvegarde » et sélectionne-les toutes.');
+  }catch(e){zipBar(null);if(!/declin/i.test(e&&e.code||''))zipSay(`La partie ${k+1} n’a pas pu être enregistrée : réessaie.`,true)}
+  zipBusy=false;btn.disabled=false;
 }
+$('#zip-parts').addEventListener('click',e=>{const b=e.target.closest('[data-zpart]');if(b)savePart(+b.dataset.zpart,b)});
+
 $('#g-file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';galUpload(files)});
 $('#g-add').addEventListener('click',()=>{primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
 $('#g-back').onclick=closeGal;
