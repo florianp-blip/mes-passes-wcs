@@ -484,7 +484,7 @@ function renderDetail(){
   if(!p){$('#d-title').textContent='';$('#d-edit').hidden=true;$('#d-head').html=justMade.has(cur)?'<p class="hint">Enregistrement de la passe…</p>':'<p class="hint">Cette passe a été supprimée.</p>';$('#d-vids').innerHTML='';curVK=null;$('#d-info').html='';return}
   $('#d-edit').hidden=!canWrite;$('#d-title').textContent=p.name;
   $('#d-head').html=`<p class="kick">${esc(p.type||'Type non précisé')}</p><h2 class="dname${p.name.length>45?' long':''}">${esc(p.name)}</h2><div class="seg lvseg" role="group" aria-label="Niveau de maîtrise">${lvSeg(p)}</div>`;
-  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),p.link||'']);
+  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),p.link||'',canWrite]);
   if(vk!==curVK){curVK=vk;$('#d-vids').innerHTML=vidsHTML(p)}
   refreshMarks();
   const cs=combosOf(p).sort((a,b)=>byName(byId.get(a),byId.get(b))),nj=jobs.filter(j=>j.passId===p.id).length;
