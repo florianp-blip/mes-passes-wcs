@@ -574,7 +574,7 @@ async function upload(files){
   const fm=form;if(!fm||!assets)return;const batch=[],dups=[];
   for(const f of files){
     fm.busy++;upMsg(`Vérification de « ${f.name} »…`);const info=await vidInfo(f);fm.busy--;if(form!==fm)return;
-    const where=findDup(info,batch);if(where){dups.push(dupMsg({name:f.name,label:info.label},where));upMsg(dups.join(' '),true);continue}
+    const where=findDup(info,batch);if(where){const m=dupMsg({name:f.name,label:info.label},where);dups.push(m);upMsg(dups.join(' '),true);toast(m,null,null,7000);continue}
     batch.push(info);upMsg(dups.join(' '),!!dups.length);
     if(f.size>MAXB){if(canShrink())addJob(f,fm.id,info);else upMsg(`« ${f.name} » pèse ${mb(f.size)} : la limite est de 100 Mo et cet appareil ne sait pas la compresser. Rogne-la dans Photos puis réessaie.`,true);continue}
     fm.busy++;upMsg(`Envoi de « ${f.name} » (${mb(f.size)})…`);
@@ -833,7 +833,7 @@ async function galUpload(files){
   const st=$('#g-up'),batch=[],dups=[];st.classList.remove('bad');
   for(const f of files){
     st.classList.add('busy');st.hidden=false;st.textContent=`Vérification de « ${f.name} »…`;const info=await vidInfo(f);st.classList.remove('busy');
-    const where=findDup(info,batch);if(where){dups.push(dupMsg({name:f.name,label:info.label},where));st.hidden=false;st.textContent=dups.join(' ');st.classList.add('bad');continue}
+    const where=findDup(info,batch);if(where){const m=dupMsg({name:f.name,label:info.label},where);dups.push(m);st.hidden=false;st.textContent=dups.join(' ');st.classList.add('bad');const go=dupGo(where);toast(m,go?'Voir':null,go,8000);continue}
     batch.push(info);
     if(f.size>MAXB){if(canShrink())addJob(f,null,info);else toast(`« ${f.name} » dépasse 100 Mo et cet appareil ne sait pas la compresser.`);continue}
     st.classList.add('busy');st.hidden=false;st.textContent=`Envoi de « ${f.name} » (${mb(f.size)})…`;
@@ -915,13 +915,37 @@ async function vidInfo(f){
   info.label=niceName(f,info.rec);
   return info;
 }
-function sameVid(a,b){if(!a||!b)return false;if(a.fp&&b.fp&&a.fp===b.fp)return true;if(a.dur&&b.dur&&a.wh&&a.wh===b.wh&&Math.abs(a.dur-b.dur)<0.06)return true;return !!(!a.fp||!b.fp)&&!!(a.name&&a.name===b.name&&a.size&&a.size===b.size)}
+// Même vidéo : même empreinte ; ou même date de tournage à la seconde et même durée (copie réenregistrée ou passée par Google Photos ;
+// deux extraits découpés dans une même vidéo ont la même date mais pas la même durée) ; à défaut de date, même durée et même définition.
+function sameVid(a,b){if(!a||!b)return false;if(a.fp&&b.fp&&a.fp===b.fp)return true;
+  if(a.rec&&b.rec){return a.rec===b.rec&&!!a.dur&&!!b.dur&&Math.abs(a.dur-b.dur)<0.15}
+  if(a.dur&&b.dur&&a.wh&&a.wh===b.wh&&Math.abs(a.dur-b.dur)<0.06)return true;
+  return !!(!a.fp||!b.fp)&&!!(a.name&&a.name===b.name&&a.size&&a.size===b.size)}
+// Toutes les places où la vidéo se trouve déjà : « À classer », chaque passe qui l'utilise, la fiche en cours, la file de compression, la sélection.
 function findDup(info,batch){
-  const list=[];inbox.forEach(g=>list.push([g,'dans « À classer »']));passes.forEach(p=>(p.videos||[]).forEach(v=>list.push([v,`dans la passe « ${p.name} »`])));
-  if(form)form.videos.forEach(v=>list.push([v,'dans cette fiche']));jobs.forEach(j=>j.info&&list.push([j.info,'parmi les vidéos en cours de compression']));(batch||[]).forEach(b=>list.push([b,'deux fois dans ta sélection']));
-  const hit=list.find(([e])=>sameVid(info,e));return hit?hit[1]:null;
+  const out=[],ids=new Set();
+  inbox.forEach(g=>{if(sameVid(info,g)){ids.add(g.id);out.push({t:'inbox',id:g.id})}});
+  passes.forEach(p=>(p.videos||[]).forEach(v=>{if(sameVid(info,v))ids.add(v.id)}));
+  passes.forEach(p=>{const v=(p.videos||[]).find(x=>ids.has(x.id)||sameVid(info,x));if(v)out.push({t:'pass',pid:p.id,vid:v.id,name:p.name})});
+  if(form&&form.videos.some(v=>ids.has(v.id)||sameVid(info,v))&&!out.some(x=>x.t==='pass'&&x.pid===form.id))out.push({t:'form'});
+  if(jobs.some(j=>j.info&&sameVid(info,j.info)))out.push({t:'job'});
+  if((batch||[]).some(b=>sameVid(info,b)))out.push({t:'batch'});
+  return out.length?out:null;
 }
-const dupMsg=(f,where)=>`« ${f.label||f.name} » est déjà importée ${where} : je ne l’ajoute pas une deuxième fois.${/passe «/.test(where)?' Pour l’utiliser dans une autre passe, ouvre cette passe et touche « ＋ Autre passe ».':''}`;
+function dupWhere(pl){
+  const parts=[],ps=pl.filter(x=>x.t==='pass');
+  if(pl.some(x=>x.t==='inbox'))parts.push('dans « À classer »');
+  if(ps.length===1)parts.push(`dans la passe « ${ps[0].name} »`);
+  else if(ps.length>1)parts.push(`dans ${ps.length} passes : ${ps.map(x=>`« ${x.name} »`).join(', ')}`);
+  if(pl.some(x=>x.t==='form'))parts.push('dans cette fiche');
+  if(pl.some(x=>x.t==='job'))parts.push('parmi les vidéos en cours de compression');
+  if(pl.some(x=>x.t==='batch'))parts.push('deux fois dans ta sélection');
+  return parts.length>1?parts.slice(0,-1).join(', ')+' et '+parts[parts.length-1]:parts[0]||'';
+}
+const dupMsg=(f,pl)=>`« ${f.label||f.name} » est déjà importée ${dupWhere(pl)} : je ne l’ajoute pas une deuxième fois.${pl.some(x=>x.t==='pass')?' Pour l’utiliser dans une autre passe, ouvre une de ces passes et touche « ＋ Autre passe ».':''}`;
+function dupGo(pl){const ps=pl.find(x=>x.t==='pass'),ib=pl.find(x=>x.t==='inbox');
+  if(ps)return ()=>{if(!$('#gal').hidden)closeGal();openDetail(ps.pid,true)};
+  if(ib)return ()=>{show('videos');openGal(ib.id)};return null}
 function cleanLink(s){s=s.trim();if(!s)return '';if(/^http:\/\//i.test(s))s='https://'+s.slice(7);if(!/^https:\/\//i.test(s))s='https://'+s;return /^https:\/\/[^\s/]+\.[^\s]+/i.test(s)?s:''}
 async function saveForm(again){
   if(!form)return;
