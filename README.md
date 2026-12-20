@@ -1,0 +1,26 @@
+# Mes passes WCS
+
+Répertoire personnel de passes de West Coast Swing : fiches, vidéos (points A–B, repères, recadrage), sélection pour une soirée et statistiques.
+
+L’appli fonctionne entièrement sur le téléphone, sans connexion. Les passes sont stockées dans le navigateur (IndexedDB) et les vidéos dans son cache. Rien n’est envoyé sur un serveur. Ce dépôt ne contient que le code de l’appli, aucune donnée.
+
+## Installation sur iPhone
+
+1. Ouvre l’adresse de l’appli dans Safari.
+2. Touche Partager, puis « Sur l’écran d’accueil ».
+3. Ouvre l’appli depuis son icône. C’est dans cette version installée que les données sont gardées durablement.
+
+## Sauvegardes
+
+Le bouton en forme de boîte, en haut à droite, ouvre « Sauvegarde et stockage ». Il permet de :
+
+- créer une sauvegarde `.zip` (passes et vidéos), à ranger dans Fichiers ou iCloud Drive ;
+- importer une sauvegarde, y compris celle exportée depuis la version Claude de l’appli.
+
+## Fichiers
+
+- `index.html` : l’appli.
+- `store.js` : stockage sur l’appareil.
+- `zip.js` : lecture et écriture des sauvegardes.
+- `backup.js` : écran de sauvegarde.
+- `sw.js` : démarrage hors connexion.
