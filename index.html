@@ -168,6 +168,7 @@ button.bar{cursor:pointer}
 .gimg{display:block;position:relative;width:100%;aspect-ratio:3/4;border-radius:10px;background:#000;overflow:hidden;pointer-events:none}.gimg img,.gimg video{display:block;width:100%;height:100%;object-fit:cover}.gimg.ok::after{content:'✓';position:absolute;right:6px;bottom:6px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
 .gt{font-size:14px;font-weight:600;line-height:1.25;padding:0 4px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.gs{font-size:12px;color:var(--mute);padding:0 4px 4px}
 .gh{font-size:18px;margin:22px 0 4px}
+.impcard{margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:grid;gap:8px}.imphead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}.imphead b{font-size:15px}.imphead .jx{width:36px;height:36px;font-size:24px}.impcard .upmsg{margin:0}.implist{list-style:none;margin:0;padding:0;display:grid;gap:6px}.implist:empty{display:none}.implist li{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.35}.implist li>i{flex:none;font-style:normal;font-weight:700;width:18px;text-align:center}.implist li>span{flex:1;min-width:0;overflow-wrap:anywhere}.implist li small{display:block;color:var(--mute);font-size:13px}.implist .ok>i{color:var(--lv1)}.implist .dup>i,.implist .job>i{color:var(--lv2)}.implist .err>i{color:var(--lv3)}.implist .wait>i,.implist .run>i{color:var(--mute)}.implist .run{font-weight:600}.implist button{flex:none;min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}.pbar.ind{position:relative}.pbar.ind i{width:35%!important;transition:none}@media (prefers-reduced-motion:no-preference){.pbar.ind i{animation:ind 1.3s ease-in-out infinite}@keyframes ind{from{transform:translateX(-100%)}to{transform:translateX(290%)}}}.gtile.fresh{outline:3px solid var(--acc);outline-offset:-1px}
 .zparts{display:grid;gap:8px;margin-top:10px}.zparts:empty{display:none}.zparts .btn.done{background:var(--soft);color:var(--lv1)}
 .offcard{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:14px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}.offcard div{display:grid;gap:2px;flex:1 1 200px}.offcard b{font-size:15px}.offcard span{font-size:13px;color:var(--mute)}.offauto{flex:1 1 100%;display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}.offauto input{width:20px;height:20px;accent-color:var(--acc);margin:0}
 .voff{flex:none;font-size:12px;font-weight:700;color:var(--lv1)}.voff.dl{color:var(--mute)}.voff:empty{display:none}
@@ -229,6 +230,7 @@ button.bar{cursor:pointer}
     <p class="hint">Importe tes vidéos, regarde-les, puis range-les dans une passe existante ou dans une nouvelle passe.</p>
     <label class="btn" id="g-add" style="margin-top:8px"><input type="file" id="g-file" class="vh-in" accept="video/*" multiple>Importer des vidéos</label>
     <p id="g-up" class="upmsg" hidden></p>
+    <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div><button class="btn sm" id="g-offgo" hidden>Tout télécharger</button><button class="btn ghost sm" id="g-offstop" hidden>Arrêter</button><label class="offauto"><input type="checkbox" id="g-auto"> Télécharger automatiquement quand l’appli est ouverte</label></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
     <div class="ghrow"><h3 class="gh" id="g-h2">Dans tes passes</h3><select id="g-vsort" aria-label="Classer les vidéos"><option value="type">Par type</option><option value="place">Par lieu</option></select></div><div id="g-all" class="ggrid"></div>
@@ -653,8 +655,8 @@ function renderPill(){
     $('#job-p').style.width=bulkPct()+'%';
     $('#job-go').hidden=true;$('#jobv').hidden=true;$('#job-x').hidden=false;$('#job-x').setAttribute('aria-label','Arrêter le téléchargement');
   }else{
-    $('#job-t').textContent=upN>1?`Envoi de ${upN} vidéos`:'Envoi de ta vidéo';
-    $('#job-s').textContent='envoi en cours…';$('#job-p').style.width='100%';
+    $('#job-t').textContent=upN>1?`Enregistrement de ${upN} vidéos`:'Enregistrement de ta vidéo';
+    $('#job-s').textContent='sur ce téléphone…';$('#job-p').style.width='100%';
     $('#job-go').hidden=true;$('#jobv').hidden=true;$('#job-x').hidden=true;
   }
   const w=$('#job-w'),on=awakeOn(),paused=j&&j.status==='blocked';
@@ -814,7 +816,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidN++;else
 /* ---------- galerie de vidéos ---------- */
 const okId=id=>/^[A-Za-z0-9_-]{8,64}$/.test(id||'');
 const tAt=x=>(isFinite(+x)&&+x>0.1?+x:0.1).toFixed(1);
-function tile(id,attr,title,sub,at){return `<button class="gtile" ${attr}><span class="gimg" data-th="${id}" data-at="${tAt(at)}"></span><span class="gt">${esc(title)}</span>${sub?`<span class="gs">${esc(sub)}</span>`:''}</button>`}
+function tile(id,attr,title,sub,at){return `<button class="gtile${fresh.has(id)?' fresh':''}" ${attr}><span class="gimg" data-th="${id}" data-at="${tAt(at)}"></span><span class="gt">${esc(title)}</span>${sub?`<span class="gs">${esc(sub)}</span>`:''}</button>`}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
   if(!$('#g-up').classList.contains('busy')){$('#g-up').hidden=!pend;$('#g-up').classList.remove('bad');$('#g-up').textContent=pend?`${pl(pend,'vidéo')} en cours de compression : elle${pend>1?'s':''} apparaîtr${pend>1?'ont':'a'} ici automatiquement.`:''}
@@ -828,24 +830,54 @@ function renderGal(){
   $('#g-h2').textContent=`Dans tes passes (${all.length})`;
   $('#g-all').html=all.length?all.map(([p,v])=>{const k=p[gk]||'';const h=k!==last?`<h4 class="ggh"><span>${esc(k||(gk==='type'?'Sans type':'Lieu non précisé'))}</span><span>${cnt.get(k)}</span></h4>`:'';last=k;return h+tile(v.id,`data-open="${esc(p.id)}"`,p.name,(gk==='type'?p.place:p.type)||'',v.ab&&v.ab.a)}).join(''):'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
 }
+const fresh=new Set(),imp={items:[],run:false,pick:0,prepT:0,freshT:0};
+const IMPI={wait:'·',check:'…',save:'…',ok:'✓',dup:'!',job:'⧗',err:'×'};
+function impShow(on){$('#g-imp').hidden=!on}
+function impRender(){
+  const it=imp.items,n=it.length,fin=x=>['ok','dup','job','err'].includes(x.st),done=it.filter(fin).length,cur=it.find(x=>x.st==='check'||x.st==='save');
+  $('#gi-bar').classList.remove('ind');$('#gi-bar').hidden=!imp.run;
+  $('#gi-p').style.width=(n?Math.round((done+(cur?(cur.st==='save'?0.6:0.25):0))/n*100):0)+'%';
+  const c=k=>it.filter(x=>x.st===k).length,ok=c('ok'),dup=c('dup'),job=c('job'),err=c('err');
+  if(imp.run){$('#gi-t').textContent=`Import de ${pl(n,'vidéo')}`;
+    $('#gi-s').textContent=cur?`${it.indexOf(cur)+1} sur ${n} · ${cur.st==='check'?'Vérification':'Enregistrement'} de « ${cur.label||cur.f.name} »${cur.st==='save'?` (${mb(cur.f.size)})`:''}…`:'';}
+  else{$('#gi-t').textContent=[ok&&`${pl(ok,'vidéo ajoutée','vidéos ajoutées')}`,dup&&`${dup} déjà importée${dup>1?'s':''}`,job&&`${job} en compression`,err&&`${pl(err,'erreur')}`].filter(Boolean).join(' · ')||'Import terminé';
+    $('#gi-s').textContent=ok?'Les nouvelles vidéos sont en tête de « À classer », encadrées en couleur.':'';}
+  $('#gi-x').hidden=imp.run;
+  $('#gi-list').innerHTML=n>1||!imp.run?it.map((x,k)=>`<li class="${x.st==='check'||x.st==='save'?'run':x.st}"><i aria-hidden="true">${IMPI[x.st]}</i><span>${esc(x.label||x.f.name)}${x.msg?`<small>${esc(x.msg)}</small>`:''}</span>${x.go?`<button data-impgo="${k}">Voir</button>`:''}</li>`).join(''):'';
+}
 async function galUpload(files){
   if(!assets||!db){toast('L’ajout de vidéos n’est pas disponible ici.');return}
-  const st=$('#g-up'),batch=[],dups=[];st.classList.remove('bad');
-  for(const f of files){
-    st.classList.add('busy');st.hidden=false;st.textContent=`Vérification de « ${f.name} »…`;const info=await vidInfo(f);st.classList.remove('busy');
-    const where=findDup(info,batch);if(where){const m=dupMsg({name:f.name,label:info.label},where);dups.push(m);st.hidden=false;st.textContent=dups.join(' ');st.classList.add('bad');const go=dupGo(where);toast(m,go?'Voir':null,go,8000);continue}
+  imp.pick=0;clearTimeout(imp.prepT);
+  if(!imp.run)imp.items=[];
+  files.forEach(f=>imp.items.push({f,st:'wait'}));
+  impShow(true);impRender();if(imp.run)return;
+  imp.run=true;const batch=[];let it;
+  $('#g-imp').scrollIntoView({block:'nearest',behavior:'smooth'});
+  while((it=imp.items.find(x=>x.st==='wait'))){
+    const f=it.f;it.st='check';impRender();
+    let info;try{info=await vidInfo(f)}catch(e){info={name:f.name,size:f.size}}
+    it.label=info.label||f.name;
+    const where=findDup(info,batch);
+    if(where){it.st='dup';if(where.some(x=>x.t==='batch')){it.msg='En double dans ta sélection : une seule copie est importée.'}else{it.msg=`Déjà importée ${dupWhere(where)}.`;it.go=dupGo(where)}impRender();continue}
     batch.push(info);
-    if(f.size>MAXB){if(canShrink())addJob(f,null,info);else toast(`« ${f.name} » dépasse 100 Mo et cet appareil ne sait pas la compresser.`);continue}
-    st.classList.add('busy');st.hidden=false;st.textContent=`Envoi de « ${f.name} » (${mb(f.size)})…`;
+    if(f.size>MAXB){if(canShrink()){addJob(f,null,info);it.st='job';it.msg='Trop lourde : compression en cours, elle apparaîtra dans « À classer » une fois prête.'}else{it.st='err';it.msg=`Pèse ${mb(f.size)}, au-delà de la limite, et cet appareil ne sait pas la compresser. Rogne-la dans Photos.`}impRender();continue}
+    it.st='save';impRender();
     try{
       const go=()=>upl(f,{type:vType(f)});
       const r=await go().catch(e=>e&&e.code==='store_unavailable'?sleep(1200).then(go):Promise.reject(e));
-      storeLocal(r.id,f,vType(f));await db.collection('inbox').doc(r.id).set({name:info.label||f.name,size:r.sizeBytes,createdAt:Date.now(),...vmeta(info)});
-    }catch(e){st.classList.remove('busy');st.textContent=e&&e.code&&!/^(invalid_argument|quota_exceeded|resource_exhausted|unavailable)$/.test(e.code)?upErr(e,f):'Enregistrement impossible pour le moment, réessaie.';st.classList.add('bad');continue}
-    st.classList.remove('busy');if(dups.length){st.textContent=dups.join(' ');st.classList.add('bad')}
+      storeLocal(r.id,f,vType(f));fresh.add(r.id);
+      await db.collection('inbox').doc(r.id).set({name:info.label||f.name,size:r.sizeBytes,createdAt:Date.now(),...vmeta(info)});
+      it.st='ok';it.msg='Ajoutée à « À classer »';
+    }catch(e){it.st='err';it.msg=e&&e.code&&!/^(invalid_argument|quota_exceeded|resource_exhausted|unavailable)$/.test(e.code)?upErr(e,f):(e&&e.message)||'Enregistrement impossible pour le moment, réessaie.'}
+    impRender();
   }
-  if(!st.classList.contains('bad'))renderGal();
+  imp.run=false;impRender();renderGal();
+  clearTimeout(imp.freshT);imp.freshT=setTimeout(()=>{fresh.clear();renderGal()},12000);
+  if(document.hidden||$('#v-gal').hidden){const t=$('#gi-t').textContent;toast(t,'Voir',()=>show('videos'),6000)}
 }
+function impPrep(){if(!imp.pick||imp.run||Date.now()-imp.pick>120000)return;imp.pick=0;imp.items=[];
+  $('#gi-t').textContent='Préparation des vidéos…';$('#gi-s').textContent='L’iPhone prépare les vidéos choisies : ça peut prendre quelques secondes par vidéo.';$('#gi-list').innerHTML='';$('#gi-x').hidden=false;$('#gi-bar').hidden=false;$('#gi-bar').classList.add('ind');impShow(true);
+  clearTimeout(imp.prepT);imp.prepT=setTimeout(()=>{if(!imp.run)impShow(false)},45000)}
 function openGal(id){const g=inbox.find(x=>x.id===id);if(!g||!okId(g.id))return;showViewer({id:g.id,name:g.name,size:g.size,...vmeta(g),src:'inbox'})}
 function openGalFrom(pid,vid){const p=byId.get(pid),v=p&&(p.videos||[]).find(x=>x.id===vid);if(!v||!okId(v.id))return;showViewer({id:v.id,name:v.name,size:v.size,...vmeta(v),src:pid})}
 const usedP=id=>passes.some(p=>(p.videos||[]).some(v=>v.id===id));
@@ -1068,8 +1100,8 @@ $('#d-edit').onclick=()=>openEdit(cur);
 $('#e-cancel').onclick=cancelEdit;
 $('#e-save').onclick=()=>saveForm();$('#e-save2').onclick=()=>saveForm();$('#e-again').onclick=()=>saveForm(true);
 $('#eform').addEventListener('submit',e=>e.preventDefault());
-$('#f-file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';upload(files)});
-$('#f-addvid').addEventListener('click',()=>{primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
+$('#f-file').addEventListener('change',e=>{imp.fpick=0;const files=[...e.target.files];e.target.value='';upload(files)});
+$('#f-addvid').addEventListener('click',()=>{imp.fpick=Date.now();primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
 $('#job-go').onclick=()=>{primeAwake();runJobs(true)};
 $('#job-x').onclick=()=>{const j=jobs.find(x=>x.status==='running'||x.status==='upload')||jobs[0];if(j)cancelJob(j);else if(bulk){setAuto(false);stopBulk()}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&jobs.some(j=>j.status==='blocked'))setTimeout(()=>runJobs(true),400)});
@@ -1130,8 +1162,14 @@ async function savePart(k,btn){
 $('#zip-parts').addEventListener('click',e=>{const b=e.target.closest('[data-zpart]');if(b)savePart(+b.dataset.zpart,b)});
 
 $('#g-file').addEventListener('change',e=>{const files=[...e.target.files];e.target.value='';galUpload(files)});
-$('#g-add').addEventListener('click',()=>{primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
+$('#g-add').addEventListener('click',()=>{imp.pick=Date.now();primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
 $('#g-back').onclick=closeGal;
+$('#g-file').addEventListener('cancel',()=>{imp.pick=0;clearTimeout(imp.prepT);if(!imp.run&&!imp.items.length)impShow(false)});
+const fPrep=()=>{if(!imp.fpick||Date.now()-imp.fpick>120000||!form)return;imp.fpick=0;if(!form.busy)upMsg('Préparation des vidéos par l’iPhone… ça peut prendre quelques secondes par vidéo.')};
+$('#f-file').addEventListener('cancel',()=>{imp.fpick=0;if(form&&!form.busy)upMsg('')});
+addEventListener('focus',()=>setTimeout(()=>{impPrep();fPrep()},400));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>{impPrep();fPrep()},400)});
+$('#gi-x').onclick=()=>{impShow(false);imp.items=[]};
+$('#gi-list').addEventListener('click',e=>{const b=e.target.closest('[data-impgo]');const x=b&&imp.items[+b.dataset.impgo];if(x&&x.go)x.go()});
 $('#g-offgo').onclick=()=>{primeAwake();downloadAll(true)};
 $('#g-offstop').onclick=()=>{setAuto(false);stopBulk()};
 $('#g-auto').addEventListener('change',e=>{setAuto(e.target.checked);if(e.target.checked)autoKick(300);else stopBulk();offStatus()});
