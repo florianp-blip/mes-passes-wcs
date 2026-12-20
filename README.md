@@ -19,7 +19,9 @@ Le bouton en forme de boîte, en haut à droite, ouvre « Sauvegarde et stockage
 
 ## Fichiers
 
-- `index.html` : l’appli.
+L’appli est écrite directement dans ces fichiers, sans étape de construction.
+
+- `index.html` : l’appli (interface et logique).
 - `store.js` : stockage sur l’appareil.
 - `zip.js` : lecture et écriture des sauvegardes.
 - `backup.js` : écran de sauvegarde.
