@@ -511,6 +511,21 @@ function fail(e){
 }
 function write(id,fn){const next=(chains.get(id)||Promise.resolve()).then(()=>retry(fn)).then(()=>true,e=>{fail(e);return false});chains.set(id,next);return next}
 const ref=id=>db.collection('passes').doc(id);
+/* Verrouillage, une seule fois, de tous les A–B qui existaient le 20 décembre 2026 (demande de Florian). */
+const LOCKFLAG='ablock-2026-12-20';let lockOnce=null;
+const abSet=v=>!!(v&&v.ab&&v.ab.a!=null&&v.ab.b!=null&&+v.ab.b>+v.ab.a);
+function lockAllOnce(){
+  if(lockOnce||!db||!canWrite||!loaded||!passes.length)return;
+  lockOnce=(async()=>{
+    const flag=db.collection('meta').doc(LOCKFLAG);
+    try{const sn=await flag.get();if(sn&&sn.exists)return}catch(e){lockOnce=null;return}
+    let n=0;const jobs2=[];
+    for(const p of passes){const k=(p.videos||[]).filter(v=>abSet(v)&&!v.ab.lock).length;if(!k)continue;n+=k;
+      jobs2.push(write(p.id,()=>{const cur=byId.get(p.id);if(!cur)return;return ref(p.id).update({videos:(cur.videos||[]).map(v=>abSet(v)&&!v.ab.lock?{...v,ab:{...v.ab,lock:true}}:v),updatedAt:Date.now()})}))}
+    try{const res=await Promise.all(jobs2);if(res.includes(false)){lockOnce=null;return}await flag.set({at:Date.now(),locked:n})}catch(e){lockOnce=null;return}
+    if(n)toast(`${n} A–B existant${n>1?'s':''} verrouillé${n>1?'s':''}. Touche « A–B verrouillé » sous une vidéo pour en modifier un.`,null,null,7000);
+  })();
+}
 function setLevel(id,k){const p=byId.get(id);if(!p||p.level===k||!canWrite)return;write(id,()=>ref(id).update({level:k,updatedAt:Date.now()}))}
 async function delPass(id){
   const p=byId.get(id);if(!p)return;
@@ -1277,7 +1292,7 @@ show(location.hash.slice(1));
   db.collection('passes').onSnapshot(s=>{
     passes=s.docs.map(x=>({...x.data(),id:x.id})).filter(p=>p.name);
     byId=new Map(passes.map(p=>[p.id,p]));reindex();live=true;
-    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);saveLocal();autoKick()}
+    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);saveLocal();autoKick();setTimeout(lockAllOnce,1200)}
     renderSoon();
   },e=>{clearTimeout(timer);errored=true;statusMsg='La connexion à tes passes a été interrompue. Rouvre l’appli un peu plus tard.';render()});
   db.collection('soiree').doc('liste').onSnapshot(sn=>{soir=sn.exists?(((sn.data()||{}).ids)||[]):[];if(!sn.metadata||!sn.metadata.fromCache)saveLocal();if(view==='soiree')renderSoir()},()=>{});
