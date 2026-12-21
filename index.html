@@ -116,6 +116,7 @@ textarea{resize:vertical;line-height:1.5}
 .two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
 @media(max-width:480px){.two{grid-template-columns:minmax(0,1fr)}}
 .vh-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.lnks{display:grid;gap:8px}.lrow{display:flex;gap:8px;align-items:center}.lrow input{flex:1;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}.lrow button{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--mute);font-size:20px;cursor:pointer}.lrow .ltag{flex:none;font-size:12px;font-weight:700;color:var(--mute)}
 .fv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .fv span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .fv button{flex:none;background:none;border:0;color:var(--lv3);font:inherit;font-weight:600;min-height:40px;cursor:pointer}
@@ -286,13 +287,12 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <fieldset class="fld"><legend>Nombre de temps</legend><div class="seg" id="f-beats"></div></fieldset>
     <label class="fld"><span>Explications</span><textarea id="f-notes" rows="7" placeholder="Déroulé, comptes, points clés, erreurs à éviter…"></textarea></label>
     <div class="fld"><label for="f-place" class="flab">Où je l’ai apprise</label><input id="f-place" list="dl-place" autocomplete="off" placeholder="Cours, stage, festival, prof…"><div class="chips plcs" id="f-places" data-for="f-place"></div></div>
-    <label class="fld"><span>Quand</span><input id="f-when" type="month"></label>
     <fieldset class="fld"><legend>Vidéos</legend>
       <div id="f-vids"></div>
       <p id="f-up" class="upmsg" hidden></p>
       <label class="btn ghost" id="f-addvid"><input type="file" id="f-file" class="vh-in" accept="video/*" multiple>Ajouter une vidéo</label>
       <p class="hint" id="f-vidhint">Depuis ta pellicule ou en filmant. Au-delà de 100 Mo, l’appli la compresse en arrière-plan : tu peux enregistrer et continuer à utiliser l’appli, tant qu’elle reste ouverte. Une vidéo de Google Photos doit d’abord être enregistrée sur ton iPhone ; sinon, colle son lien de partage ci-dessous.</p>
-      <label class="fld" style="margin:10px 0 0"><span>Ou un lien (Google Photos, YouTube…)</span><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="https://photos.app.goo.gl/…"></label>
+      <div class="fld" style="margin:10px 0 0"><span class="flab">Ou des liens (Google Photos, YouTube…)</span><div id="f-links" class="lnks"></div><button type="button" class="linkbtn" id="f-addlink">＋ Ajouter un autre lien</button></div>
     </fieldset>
     <fieldset class="fld"><legend>S’enchaîne avec</legend>
       <div id="f-csel" class="chips"></div>
@@ -379,7 +379,8 @@ const PLAY='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><
 const LINK='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 const pl=(n,s,p)=>n+' '+(n>1?(p||s+'s'):s);
 const mb=n=>(n/1048576).toFixed(n<10485760?1:0).replace('.',',')+' Mo';
-const hasVid=p=>(p.videos||[]).length>0||!!p.link;
+const linksOf=p=>[...new Set([...(Array.isArray(p.links)?p.links:[]),p.link].filter(u=>typeof u==='string'&&/^https:\/\//i.test(u)))];
+const hasVid=p=>(p.videos||[]).length>0||linksOf(p).length>0;
 const COLL=new Intl.Collator('fr',{sensitivity:'base',numeric:true}),cmpS=COLL.compare;
 const byName=(a,b)=>cmpS(a.name||'',b.name||'');
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -416,7 +417,7 @@ function filtered(){
 const EMPTY=`<div class="empty"><svg viewBox="0 0 170 70" aria-hidden="true"><rect x="2" y="23" width="166" height="24" rx="12" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5"/><line x1="16" y1="35" x2="154" y2="35" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 6"/><path d="M60 35 C 74 8, 98 8, 112 35" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="35" r="10" fill="var(--band)"/><circle cx="118" cy="35" r="10" fill="var(--acc)"/></svg><h2>Ton répertoire est vide</h2><p>Ajoute ta première passe : un nom suffit, tu compléteras le type, la vidéo et les explications plus tard.</p><button class="btn" data-new>Ajouter une passe</button></div>`;
 const byKey=(k,a,b)=>(a[k]?0:1)-(b[k]?0:1)||cmpS(a[k]||'',b[k]||'')||byName(a,b);
 function grouped(r,k,fn){const n=new Map();r.forEach(p=>n.set(p[k]||'',(n.get(p[k]||'')||0)+1));let h='',last=null;for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc(t||(k==='type'?'Sans type':'Lieu non précisé'))}</span><span>${n.get(t)}</span></h3>`;last=t}h+=fn(p)}return h}
-function crow(p,gk){const l=lvOf(p.level),nv=(p.videos||[]).length+(p.link?1:0),nc=combosOf(p).length;
+function crow(p,gk){const l=lvOf(p.level),nv=(p.videos||[]).length+linksOf(p).length,nc=combosOf(p).length;
   const meta=[gk!=='type'&&p.type,p.beats&&beatsLabel(p.beats),p.hold,gk!=='place'&&p.place].filter(Boolean).map(esc).join(' · ');
   const pk=selMode&&selIds.has(p.id);
   return `<button class="crow${pk?' picked':''}" ${selMode?`data-pick="${esc(p.id)}" aria-pressed="${pk}"`:`data-open="${esc(p.id)}"`}>${selMode?`<span class="ck">${pk?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':''}</span>`:`<span class="cdot" style="background:${l.c}"></span>`}<span class="cb"><span class="cn">${esc(p.name)}</span>${meta?`<span class="cm">${meta}</span>`:''}</span>${nv||nc?`<span class="ci">${nv?`<span>${PLAY}${nv>1?nv:''}</span>`:''}${nc?`<span>${LINK}${nc}</span>`:''}</span>`:''}</button>`}
@@ -461,7 +462,7 @@ let cur=null,stack=[],curVK=null;
 function vidsHTML(p){
   let h=(p.videos||[]).filter(x=>/^[A-Za-z0-9_-]{8,64}$/.test(x.id||'')).map(x=>`<div class="vid" data-pid="${esc(p.id)}" data-vid="${x.id}"><p class="vcap"><span class="vn">${esc(vlabel(x,p.place))}</span>${canWrite?'<button data-vc="ren">Renommer</button>':''}</p><div class="vframe"><video data-src="${x.id}" data-at="${tAt(x.ab&&x.ab.a)}" data-auto="1" controls playsinline preload="metadata"></video></div><div class="seekrow" hidden><input type="range" class="seek" min="0" max="1000" value="0" aria-label="Position dans la vidéo"><span class="tcur">0:00,0</span></div><div class="vctl"><button data-vc="rate" data-r="0.5">0,5×</button><button data-vc="rate" data-r="0.75">0,75×</button><button data-vc="rate" data-r="1" class="on">1×</button><button data-vc="mir">Miroir</button><button data-vc="loop">Boucle</button></div>
   <div class="vab"><button data-vc="a">Début A</button><button data-vc="b">Fin B</button><button data-vc="ab" disabled>Boucler A–B</button><button data-vc="abx" hidden>Effacer A–B</button>${canWrite?'<button data-vc="ablock" hidden aria-pressed="false"></button><button data-vc="crop">⤢ Recadrer</button><button data-vc="share">＋ Autre passe</button><button data-vc="vdel" class="vdel">Supprimer la vidéo</button>':''}</div>${canWrite?'<div class="panel crop" hidden><p class="vdm">Zoome, puis fais glisser la vidéo pour cadrer les danseurs.</p><label class="zl">Zoom <input type="range" class="zoom" min="1" max="4" step="0.05" value="1"></label><div class="prow"><button data-vc="crok" class="on">Enregistrer le cadrage</button><button data-vc="crreset">Sans recadrage</button><button data-vc="crno">Annuler</button></div></div>':''}</div>`).join('');
-  if(p.link&&/^https:\/\//i.test(p.link))h+=`<a class="extlink" href="${esc(p.link)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(p.link)}</a>`;
+  const ls=linksOf(p);h+=ls.map(u=>`<a class="extlink" href="${esc(u)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(u)}</a>`).join(ls.length>1?'<br>':'');
   return h;
 }
 const fmt=t=>{const d=Math.round(Math.max(0,+t||0)*10),m=Math.floor(d/600),s=((d%600)/10).toFixed(1);return m+':'+(+s<10?'0':'')+s.replace('.',',')};
@@ -485,6 +486,9 @@ function applyCrop(box,c){const v=box.querySelector('video');if(!v)return;const 
 function closeCrop(box){const pn=box.querySelector('.crop');if(pn)pn.hidden=true;delete box.dataset.cedit;applyCrop(box,(curVid(box)||{}).crop)}
 function saveVid(pid,vid,fn){if(!byId.get(pid)||!canWrite)return;write(pid,()=>{const cur=byId.get(pid);if(!cur)return;const vids=(cur.videos||[]).map(v=>v.id===vid?fn({...v}):v);return ref(pid).update({videos:vids,updatedAt:Date.now()})})}
 function persistAB(box){if(!canWrite)return;const r1=x=>Math.round(+x*10)/10,a=box.dataset.a,b=box.dataset.b,o={};if(a!=null&&a!=='')o.a=r1(a);if(b!=null&&b!=='')o.b=r1(b);o.on=box.dataset.ab==='on';if(box.dataset.lock==='1')o.lock=true;const has=o.a!=null||o.b!=null;saveVid(box.dataset.pid,box.dataset.vid,x=>{const y={...x};if(has)y.ab=o;else delete y.ab;return y})}
+function lrowHTML(v){return `<div class="lrow"><input type="url" inputmode="url" autocomplete="off" class="f-lnk" value="${esc(v||'')}" placeholder="Colle un lien Google Photos ou YouTube" aria-label="Lien vidéo"><button type="button" data-rmlink aria-label="Retirer ce lien">×</button></div>`}
+function setLinks(list){const l=list&&list.length?list:[''];$('#f-links').innerHTML=l.map(lrowHTML).join('')}
+function getLinks(){return [...new Set([...document.querySelectorAll('#f-links .f-lnk')].map(i=>cleanLink(i.value)).filter(Boolean))]}
 function linkLabel(u){const h=(u.match(/^https:\/\/([^\/?#]+)/i)||[,''])[1].toLowerCase();return /(^|\.)photos\.google\.com$|^photos\.app\.goo\.gl$|^goo\.gl$/.test(h)?'Ouvrir dans Google Photos':/(^|\.)(youtube\.com|youtu\.be)$/.test(h)?'Ouvrir sur YouTube':/(^|\.)instagram\.com$/.test(h)?'Ouvrir sur Instagram':'Ouvrir la vidéo en lien'}
 function lvSeg(p,short){return LV.map(x=>`<button style="--c:${x.c}" class="${x.k===p.level?'on':''}" data-setlv="${x.k}" data-id="${esc(p.id)}" ${canWrite?'':'disabled'} aria-pressed="${x.k===p.level}">${short?x.s:x.l}</button>`).join('')}
 function openDetail(id,push){
@@ -501,11 +505,11 @@ function renderDetail(){
   if(!p){$('#d-title').textContent='';$('#d-edit').hidden=true;$('#d-head').html=justMade.has(cur)?'<p class="hint">Enregistrement de la passe…</p>':'<p class="hint">Cette passe a été supprimée.</p>';$('#d-vids').innerHTML='';curVK=null;$('#d-info').html='';return}
   $('#d-edit').hidden=!canWrite;$('#d-title').textContent=p.name;
   $('#d-head').html=`<p class="kick">${esc(p.type||'Type non précisé')}</p><h2 class="dname${p.name.length>45?' long':''}">${esc(p.name)}</h2><div class="seg lvseg" role="group" aria-label="Niveau de maîtrise">${lvSeg(p)}</div>`;
-  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),p.link||'',canWrite]);
+  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),linksOf(p),canWrite]);
   if(vk!==curVK){curVK=vk;$('#d-vids').innerHTML=vidsHTML(p)}
   refreshMarks();
   const cs=combosOf(p).sort((a,b)=>byName(byId.get(a),byId.get(b))),nj=jobs.filter(j=>j.passId===p.id).length;
-  const rows=[['Départ (mains)',esc(p.hold||'Non précisé')+(p.start?`<br><span class="mute">${esc(p.start)}</span>`:'')],['Nombre de temps',esc(beatsLabel(p.beats))],['Apprise',esc([p.place,monthLabel(p.when)].filter(Boolean).join(' · ')||'Non précisé')]];
+  const rows=[['Départ (mains)',esc(p.hold||'Non précisé')+(p.start?`<br><span class="mute">${esc(p.start)}</span>`:'')],['Nombre de temps',esc(beatsLabel(p.beats))],['Apprise',esc(p.place||'Non précisé')]];
   $('#d-info').html=`${nj?`<p class="hint">${pl(nj,'vidéo')} en cours de compression, elle${nj>1?'s':''} apparaîtr${nj>1?'ont':'a'} ici automatiquement.</p>`:''}<h3 class="dh">Explications</h3>${p.notes?`<p class="notes">${esc(p.notes)}</p>`:'<p class="hint">Pas encore d’explications.</p>'}
   <h3 class="dh">S’enchaîne avec</h3>${cs.length?`<div class="chips">${cs.map(id=>`<button class="chip" data-open="${esc(id)}" data-push="1">${LINK} ${esc(byId.get(id).name)}</button>`).join('')}</div>`:'<p class="hint">Aucune combinaison liée.</p>'}
   <dl class="info">${rows.map(([a,b])=>`<div class="row"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
@@ -564,7 +568,7 @@ function fillHold(val){
 function dupPass(id){
   const p=byId.get(id);if(!p||!canWrite)return;openEdit();if(!form)return;
   $('#e-title').textContent='Dupliquer la passe';
-  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';$('#f-start').value=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';$('#f-when').value=p.when||'';$('#f-link').value=p.link||'';
+  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';$('#f-start').value=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
   setSeg('f-level',p.level||'travailler');setSeg('f-beats',p.beats||'');fillHold(p.hold);
   form.combos=new Set((p.combos||[]).filter(x=>byId.has(x)));form.videos=(p.videos||[]).map(v=>JSON.parse(JSON.stringify(v)));
   renderFormVids();renderPick();markPlaces('f-places');$('#e-again').hidden=true;fitName();const i=$('#f-name');i.focus();i.select();
@@ -576,7 +580,7 @@ function openEdit(id){
   form={id:p?p.id:db.collection('passes').doc().id,isNew:!p,videos:(p?.videos||[]).map(v=>({...v})),combos:new Set((p?.combos||[]).filter(x=>byId.has(x))),added:[],removed:[],busy:0};
   $('#e-title').textContent=p?'Modifier la passe':'Nouvelle passe';
   $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';$('#f-start').value=p?.start||'';$('#f-notes').value=p?.notes||'';
-  $('#f-place').value=p?.place||'';$('#f-when').value=p?.when||'';$('#f-link').value=p?.link||'';$('#f-cq').value='';
+  $('#f-place').value=p?.place||'';setLinks(p?linksOf(p):[]);$('#f-cq').value='';
   setSeg('f-level',p?.level||'travailler');setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
   $('#f-err').hidden=true;$('#e-again').hidden=!form.isNew;upMsg('');
   $('#f-addvid').hidden=!assets;$('#f-vidhint').textContent=assets?'Depuis ta pellicule ou en filmant. Au-delà de 100 Mo, l’appli la compresse en arrière-plan : tu peux enregistrer et continuer à utiliser l’appli, tant qu’elle reste ouverte. Une vidéo de Google Photos doit d’abord être enregistrée sur ton iPhone ; sinon, colle son lien de partage ci-dessous.':'L’ajout de vidéos n’est pas disponible dans cette vue ; tu peux coller un lien.';
@@ -944,7 +948,7 @@ async function saveForm(again){
   if(!name){$('#f-err').hidden=false;$('#edit').scrollTop=0;$('#f-name').focus();return}
   if(form.busy){toast('Patiente, une vidéo est en cours d’envoi.');return}
   const prev=byId.get(form.id),hs=$('#f-hold').value;
-  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:$('#f-start').value.trim(),beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:$('#f-when').value||'',link:cleanLink($('#f-link').value),combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>x.id===v.id),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
+  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:$('#f-start').value.trim(),beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:prev?.when||'',links:getLinks(),link:getLinks()[0]||'',combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>x.id===v.id),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
   const fm=form;jobs.forEach(j=>{if(j.passId===fm.id)j.pname=name});[$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=true);
   const res=await Promise.race([write(fm.id,()=>ref(fm.id).set(data)),new Promise(r=>setTimeout(()=>r('pending'),4000))]);
   [$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=false);
@@ -1000,7 +1004,7 @@ function renderStats(){
 async function exportCSV(){
   const d=await (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null);
   if(!d){toast('Export indisponible dans cette vue.');return}
-  const cols=[['Nom','name'],['Type','type'],['Niveau',p=>lvOf(p.level).l],['Départ (mains)','hold'],['Précisions départ','start'],['Temps',p=>p.beats?beatsLabel(p.beats):''],['Explications','notes'],['Lieu','place'],['Quand','when'],['S’enchaîne avec',p=>combosOf(p).map(id=>byId.get(id).name).join(' ; ')],['Vidéos',p=>(p.videos||[]).length],['Lien vidéo','link']];
+  const cols=[['Nom','name'],['Type','type'],['Niveau',p=>lvOf(p.level).l],['Départ (mains)','hold'],['Précisions départ','start'],['Temps',p=>p.beats?beatsLabel(p.beats):''],['Explications','notes'],['Lieu','place'],['S’enchaîne avec',p=>combosOf(p).map(id=>byId.get(id).name).join(' ; ')],['Vidéos',p=>(p.videos||[]).length],['Liens vidéo',p=>linksOf(p).join(' ; ')]];
   const q=s=>{s=String(s??'');return /[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const rows=[cols.map(c=>c[0]).join(';'),...[...passes].sort(byName).map(p=>cols.map(([,k])=>q(typeof k==='function'?k(p):p[k])).join(';'))];
   try{await d.save({filename:'passes-wcs.csv',data:'\ufeff'+rows.join('\r\n')})}catch(e){if(!/declin|cancel|dismiss|abort/i.test(e&&e.code||''))toast('Export impossible pour le moment.')}
@@ -1233,6 +1237,8 @@ document.addEventListener('click',e=>{
   if(t.id==='g-delok'){delGal();return}
   if(t.id==='g-delno'){if(galCur)$('#g-del').innerHTML=delBtn(galCur);return}
   if(d.canjob){cancelJob(jobs.find(x=>x.id===d.canjob));return}
+  if(d.rmlink!==undefined){const rows=$('#f-links').querySelectorAll('.lrow');if(rows.length>1)t.closest('.lrow').remove();else rows[0].querySelector('input').value='';return}
+  if(t.id==='f-addlink'){$('#f-links').insertAdjacentHTML('beforeend',lrowHTML(''));const ins=$('#f-links').querySelectorAll('.f-lnk');ins[ins.length-1].focus();return}
   if(d.rmvid&&form){const v=form.videos.splice(+d.rmvid,1)[0];if(v&&v.id===form.fromInbox){form.fromInbox=null}else if(v){if(form.added.includes(v.id)){assets&&delAsset(v.id).catch(()=>{});form.added=form.added.filter(x=>x!==v.id)}else form.removed.push(v.id)}renderFormVids();return}
   if(d.combo&&form){form.combos.add(d.combo);$('#f-cq').value='';renderPick();return}
   if(d.uncombo&&form){form.combos.delete(d.uncombo);renderPick();return}
