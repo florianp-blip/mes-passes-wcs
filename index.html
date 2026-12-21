@@ -247,7 +247,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
-    <h3 class="gh" id="g-h2">Dans tes passes</h3><div id="g-all" class="ggrid"></div>
+    <div class="ghrow"><h3 class="gh" id="g-h2">Dans tes passes</h3><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div><div id="g-all" class="ggrid"></div>
   </section>
 
   <section id="v-soir" class="wrap" hidden>
@@ -816,6 +816,8 @@ function library(){const m=new Map();
   inbox.forEach(g=>{if(!okId(g.id))return;const x=add(g.id,g);x.inbox=true;x.at=g.createdAt||x.at});
   passes.forEach(p=>(p.videos||[]).forEach(v=>{if(!okId(v.id))return;const x=add(v.id,v);if(!x.passes.includes(p))x.passes.push(p);if(!x.thAt&&v.ab&&v.ab.a)x.thAt=v.ab.a}));
   return [...m.values()].sort((a,b)=>((b.rec||b.at||0)-(a.rec||a.at||0))||cmpS(vlabel(a),vlabel(b)))}
+/* Lieu d’une vidéo : celui de ses passes (le plus fréquent s’il y en a plusieurs). */
+function vidPlace(x){const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
 function libGet(id){return library().find(x=>x.id===id)||null}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
@@ -825,7 +827,13 @@ function renderGal(){
   $('#g-h1').textContent=`À classer (${todo.length})`;
   $('#g-inbox').html=todo.length?todo.map(x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')).join(''):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
   $('#g-h2').textContent=`Dans tes passes (${used.length})`;
-  $('#g-all').html=used.length?used.map(x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt)).join(''):'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
+  const vt=x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt);
+  let h='';
+  if(used.length&&$('#g-vsort').value==='place'){
+    const groups=new Map();used.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
+    [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});
+  }else h=used.map(vt).join('');
+  $('#g-all').html=used.length?h:'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
 }
 const fresh=new Set(),imp={items:[],run:false,pick:0,prepT:0,freshT:0};
 const IMPI={wait:'·',check:'…',save:'…',ok:'✓',dup:'!',job:'⧗',err:'×'};
@@ -1219,6 +1227,8 @@ $('#gi-list').addEventListener('click',e=>{const b=e.target.closest('[data-impgo
 let hyQ=0;const hyObs=new MutationObserver(()=>{if(hyQ)return;hyQ=requestAnimationFrame(()=>{hyQ=0;hydrate();offStatus()})});hyObs.observe(document.body,{childList:true,subtree:true});hydrate();
 vcScan();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted&&navigator.storage.persisted().then(x=>{if(!x)navigator.storage.persist().catch(()=>{})}).catch(()=>{})}catch(e){}$('#g-new').onclick=newFromGal;
 $('#g-q').addEventListener('input',renderGalList);
+$('#g-vsort').value=load('wcs-vsort2','place')==='recent'?'recent':'place';
+$('#g-vsort').addEventListener('change',e=>{store('wcs-vsort2',e.target.value);renderGal()});
 ;
 $('#g-sort').value=load('wcs-gsort','type')==='place'?'place':'type';
 $('#g-sort').addEventListener('change',e=>{store('wcs-gsort',e.target.value);renderGalList()});
