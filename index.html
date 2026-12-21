@@ -85,6 +85,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .dname{font-size:clamp(30px,8vw,44px);line-height:1.05;margin:4px 0 0;font-weight:800}.dname.long{font-size:clamp(22px,6vw,30px);line-height:1.15}
 .dh{font-size:19px;margin:24px 0 8px}
 .notes{white-space:pre-wrap;line-height:1.6;margin:0}
+.ytbox{position:relative;aspect-ratio:16/9;background:#000}.yt.short .ytbox{aspect-ratio:9/16;max-height:72vh;margin-inline:auto}.ytbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytoff{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:16px;text-align:center;color:#fff;font-size:14px}
+.ytopen{flex:none;color:var(--acc);font-size:13px;font-weight:700;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .vid{margin:0 0 14px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
 .vframe{position:relative;overflow:hidden;margin:0 auto;background:#000}
 .vid video{display:block;width:100%;background:#000}
@@ -462,7 +465,9 @@ let cur=null,stack=[],curVK=null;
 function vidsHTML(p){
   let h=(p.videos||[]).filter(x=>/^[A-Za-z0-9_-]{8,64}$/.test(x.id||'')).map(x=>`<div class="vid" data-pid="${esc(p.id)}" data-vid="${x.id}"><p class="vcap"><span class="vn">${esc(vlabel(x,p.place))}</span>${canWrite?'<button data-vc="ren">Renommer</button>':''}</p><div class="vframe"><video data-src="${x.id}" data-at="${tAt(x.ab&&x.ab.a)}" data-auto="1" controls playsinline preload="metadata"></video></div><div class="seekrow" hidden><input type="range" class="seek" min="0" max="1000" value="0" aria-label="Position dans la vidéo"><span class="tcur">0:00,0</span></div><div class="vctl"><button data-vc="rate" data-r="0.5">0,5×</button><button data-vc="rate" data-r="0.75">0,75×</button><button data-vc="rate" data-r="1" class="on">1×</button><button data-vc="mir">Miroir</button><button data-vc="loop">Boucle</button></div>
   <div class="vab"><button data-vc="a">Début A</button><button data-vc="b">Fin B</button><button data-vc="ab" disabled>Boucler A–B</button><button data-vc="abx" hidden>Effacer A–B</button>${canWrite?'<button data-vc="ablock" hidden aria-pressed="false"></button><button data-vc="crop">⤢ Recadrer</button><button data-vc="share">＋ Autre passe</button><button data-vc="vdel" class="vdel">Supprimer la vidéo</button>':''}</div>${canWrite?'<div class="panel crop" hidden><p class="vdm">Zoome, puis fais glisser la vidéo pour cadrer les danseurs.</p><label class="zl">Zoom <input type="range" class="zoom" min="1" max="4" step="0.05" value="1"></label><div class="prow"><button data-vc="crok" class="on">Enregistrer le cadrage</button><button data-vc="crreset">Sans recadrage</button><button data-vc="crno">Annuler</button></div></div>':''}</div>`).join('');
-  const ls=linksOf(p);h+=ls.map(u=>`<a class="extlink" href="${esc(u)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(u)}</a>`).join(ls.length>1?'<br>':'');
+  const ls=linksOf(p),yt=ls.filter(u=>ytInfo(u)),other=ls.filter(u=>!ytInfo(u));
+  h+=yt.map(u=>ytHTML(u)).join('');
+  h+=other.map(u=>`<a class="extlink" href="${esc(u)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(u)}</a>`).join(other.length>1?'<br>':'');
   return h;
 }
 const fmt=t=>{const d=Math.round(Math.max(0,+t||0)*10),m=Math.floor(d/600),s=((d%600)/10).toFixed(1);return m+':'+(+s<10?'0':'')+s.replace('.',',')};
@@ -489,6 +494,16 @@ function persistAB(box){if(!canWrite)return;const r1=x=>Math.round(+x*10)/10,a=b
 function lrowHTML(v){return `<div class="lrow"><input type="url" inputmode="url" autocomplete="off" class="f-lnk" value="${esc(v||'')}" placeholder="Colle un lien Google Photos ou YouTube" aria-label="Lien vidéo"><button type="button" data-rmlink aria-label="Retirer ce lien">×</button></div>`}
 function setLinks(list){const l=list&&list.length?list:[''];$('#f-links').innerHTML=l.map(lrowHTML).join('')}
 function getLinks(){return [...new Set([...document.querySelectorAll('#f-links .f-lnk')].map(i=>cleanLink(i.value)).filter(Boolean))]}
+/* YouTube : lecteur directement dans la fiche (il faut du réseau). */
+function ytInfo(u){let x;try{x=new URL(u)}catch(e){return null}const h=x.hostname.replace(/^(www|m|music)\./,'').toLowerCase(),seg=x.pathname.split('/').filter(Boolean);let id='',short=false;
+  if(h==='youtu.be')id=seg[0]||'';
+  else if(h==='youtube.com'||h==='youtube-nocookie.com'){if(seg[0]==='watch')id=x.searchParams.get('v')||'';else if(['shorts','embed','live','v'].includes(seg[0])){id=seg[1]||'';short=seg[0]==='shorts'}}
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return null;
+  const t=x.searchParams.get('t')||x.searchParams.get('start')||'';let st=0;const m=/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);if(t&&m)st=(+m[1]||0)*3600+(+m[2]||0)*60+(+m[3]||0);
+  return {id,short,st}}
+function ytHTML(u){const y=ytInfo(u),src=`https://www.youtube-nocookie.com/embed/${y.id}?playsinline=1&rel=0&modestbranding=1${y.st?`&start=${y.st}`:''}`;
+  return `<div class="vid yt${y.short?' short':''}"><p class="vcap"><span class="vn">YouTube</span><a class="ytopen" href="${esc(u)}" target="_blank" rel="noopener">Ouvrir sur YouTube</a></p><div class="ytbox">${navigator.onLine===false?`<p class="ytoff">Pas de réseau : la vidéo YouTube se lira dès que tu seras connecté.</p>`:`<iframe src="${esc(src)}" title="Vidéo YouTube" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div></div>`}
+window.addEventListener('online',()=>{if(!$('#detail').hidden)renderDetail()});window.addEventListener('offline',()=>{if(!$('#detail').hidden)renderDetail()});
 function linkLabel(u){const h=(u.match(/^https:\/\/([^\/?#]+)/i)||[,''])[1].toLowerCase();return /(^|\.)photos\.google\.com$|^photos\.app\.goo\.gl$|^goo\.gl$/.test(h)?'Ouvrir dans Google Photos':/(^|\.)(youtube\.com|youtu\.be)$/.test(h)?'Ouvrir sur YouTube':/(^|\.)instagram\.com$/.test(h)?'Ouvrir sur Instagram':'Ouvrir la vidéo en lien'}
 function lvSeg(p,short){return LV.map(x=>`<button style="--c:${x.c}" class="${x.k===p.level?'on':''}" data-setlv="${x.k}" data-id="${esc(p.id)}" ${canWrite?'':'disabled'} aria-pressed="${x.k===p.level}">${short?x.s:x.l}</button>`).join('')}
 function openDetail(id,push){
@@ -505,7 +520,7 @@ function renderDetail(){
   if(!p){$('#d-title').textContent='';$('#d-edit').hidden=true;$('#d-head').html=justMade.has(cur)?'<p class="hint">Enregistrement de la passe…</p>':'<p class="hint">Cette passe a été supprimée.</p>';$('#d-vids').innerHTML='';curVK=null;$('#d-info').html='';return}
   $('#d-edit').hidden=!canWrite;$('#d-title').textContent=p.name;
   $('#d-head').html=`<p class="kick">${esc(p.type||'Type non précisé')}</p><h2 class="dname${p.name.length>45?' long':''}">${esc(p.name)}</h2><div class="seg lvseg" role="group" aria-label="Niveau de maîtrise">${lvSeg(p)}</div>`;
-  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),linksOf(p),canWrite]);
+  const vk=JSON.stringify([(p.videos||[]).map(v=>v.id),linksOf(p),canWrite,navigator.onLine!==false]);
   if(vk!==curVK){curVK=vk;$('#d-vids').innerHTML=vidsHTML(p)}
   refreshMarks();
   const cs=combosOf(p).sort((a,b)=>byName(byId.get(a),byId.get(b))),nj=jobs.filter(j=>j.passId===p.id).length;
