@@ -125,7 +125,7 @@ textarea{resize:vertical;line-height:1.5}
 .jobt{flex:1;display:grid;gap:3px}.jobt b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jobt span{font-size:13px;color:var(--mute)}.jobt .jw{font-size:12px;font-weight:600;color:var(--lv1)}.jobt .jw.warn{color:var(--lv2)}
 .nosleep{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1}
 .jx{flex:none;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:26px;line-height:1;cursor:pointer}
-.hasjobs .fab{bottom:calc(176px + env(safe-area-inset-bottom,0px))}.hasjobs .toast{bottom:calc(250px + env(safe-area-inset-bottom,0px))}.hasjobs .sbody{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
+.hasjobs .fab{bottom:calc(176px + env(safe-area-inset-bottom,0px))}.hasjobs .fabsel{bottom:calc(184px + env(safe-area-inset-bottom,0px))}.hasjobs .toast{bottom:calc(250px + env(safe-area-inset-bottom,0px))}.hasjobs .sbody{padding-bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 .upmsg{font-size:14px;margin:4px 0 10px;color:var(--mute)}.upmsg.bad{color:var(--lv3);font-weight:600}
 .picks{display:grid;gap:6px;margin-top:8px}
 .pick{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:44px;padding:8px 12px;border-radius:12px;border:1px dashed var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
@@ -180,7 +180,9 @@ button.bar{cursor:pointer}
 .resrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 8px}.resrow .rescount{margin:0}.resrow .linkbtn{flex:none}
 .crow .ck{flex:none;width:24px;height:24px;margin-top:-1px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--accink)}
 .crow.picked{background:color-mix(in srgb,var(--acc) 9%,transparent)}.crow.picked .ck{background:var(--acc);border-color:var(--acc)}
-.selbar{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:12;max-width:760px;margin-inline:auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45)}
+.selbar{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:12;max-width:760px;margin-inline:auto;display:flex;align-items:center;gap:8px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45)}
+.fabsel{position:fixed;right:calc(max(18px,env(safe-area-inset-right,0px)) + 72px);bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:11;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 10px 22px -10px rgba(0,0,0,.45);display:grid;place-items:center;cursor:pointer}
+.selx{flex:none;width:40px;height:40px;margin-left:-6px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
 .selbar #sel-n{flex:1;font-weight:700;font-size:15px}
 body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 .flab{font-weight:700;font-size:14px;color:var(--mute)}.plcs{margin-top:4px}.plcs:empty{display:none}.plcs .chip svg{margin-left:-4px}
@@ -223,7 +225,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
       </select>
     </div>
     <div id="active" class="activechips"></div>
-    <div class="resrow"><p id="rescount" class="rescount"></p><button id="q-sel" class="linkbtn" hidden>Sélectionner</button></div>
+    <div class="resrow"><p id="rescount" class="rescount"></p></div>
     <div id="legend" class="legend" hidden></div>
     <div id="list" class="list"></div>
   </section>
@@ -257,6 +259,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   </section>
 </main>
 
+<button id="q-sel" class="fabsel" hidden aria-label="Sélectionner des passes" title="Sélectionner"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/></svg></button>
 <button id="fab" class="fab" hidden aria-label="Ajouter une passe" data-new><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 
 <nav class="tabs" aria-label="Sections">
@@ -342,7 +345,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   </div>
 </div>
 <datalist id="dl-type"></datalist><datalist id="dl-place"></datalist>
-<div id="selbar" class="selbar" hidden role="toolbar" aria-label="Sélection"><span id="sel-n" aria-live="polite"></span><button id="sel-all" class="btn ghost sm">Tout</button><button id="sel-edit" class="btn sm" disabled>Modifier</button></div>
+<div id="selbar" class="selbar" hidden role="toolbar" aria-label="Sélection"><button id="sel-x" class="selx" aria-label="Terminer la sélection">×</button><span id="sel-n" aria-live="polite"></span><button id="sel-all" class="btn ghost sm">Tout</button><button id="sel-edit" class="btn sm" disabled>Modifier</button></div>
 <div id="bulk" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="bk-title">
   <div class="shead"><button class="hbtn" id="bk-cancel">Annuler</button><span id="bk-title" class="stitle"></span><button class="hbtn acc" id="bk-go">Appliquer</button></div>
   <div class="sbody wrap">
@@ -1063,7 +1066,7 @@ async function mergePlaces(){
 /* ---------- sélection multiple : lieu, départ, temps ---------- */
 function updSel(){
   const on=selMode&&view==='passes';$('#selbar').hidden=!on;document.body.classList.toggle('selmode',on);
-  const qs=$('#q-sel');qs.hidden=!canWrite||!passes.length;qs.textContent=selMode?'Terminer':'Sélectionner';
+  $('#q-sel').hidden=!canWrite||!passes.length||view!=='passes'||selMode;
   const n=selIds.size;$('#sel-n').textContent=n?pl(n,'passe sélectionnée','passes sélectionnées'):'Touche des passes';
   $('#sel-edit').disabled=!n;
   const vis=filtered().map(p=>p.id),all=vis.length&&vis.every(id=>selIds.has(id));$('#sel-all').textContent=all?'Aucune':'Tout';
@@ -1101,7 +1104,7 @@ async function applyBulk(){
   const what=[ch.place!=null&&'lieu',ch.hold!=null&&'départ',ch.beats!=null&&'temps'].filter(Boolean).join(', ');
   toast(`${pl(ok,'passe modifiée','passes modifiées')} (${what})`,'Annuler',()=>run(ids,id=>prev.get(id)).then(n=>n&&toast('Modifications annulées')),8000);
 }
-$('#q-sel').onclick=()=>setSelMode(!selMode);
+$('#q-sel').onclick=()=>setSelMode(true);$('#sel-x').onclick=()=>setSelMode(false);
 $('#sel-edit').onclick=openBulk;
 $('#sel-all').onclick=()=>{const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
 $('#bk-cancel').onclick=closeBulk;$('#bk-go').onclick=applyBulk;$('#bk-go2').onclick=applyBulk;
