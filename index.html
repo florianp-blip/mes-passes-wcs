@@ -180,7 +180,7 @@ button.bar{cursor:pointer}
 .ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}
 .gs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gtag{font-style:normal;font-weight:600;font-size:13px;color:var(--acc);margin-left:4px}
-.gtool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 -6px}.gshow{flex:1 1 auto;flex-wrap:nowrap;gap:6px}.gshow button{flex:0 1 auto;min-height:40px;padding:0 10px;font-size:14px;white-space:nowrap}.gshow small{opacity:.65;margin-left:3px}.gtool select{margin-left:auto}
+.gtool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 -6px}.gshow{flex:1 1 auto;flex-wrap:nowrap;gap:6px}.gshow button{flex:0 1 auto;min-height:40px;padding:0 10px;font-size:14px;white-space:nowrap}.gshow small{opacity:.65;margin-left:3px}.gtool select{margin-left:auto}.gtool #g-todo{min-height:40px}#g-todo small{opacity:.65;margin-left:3px}#g-todo.on small{opacity:.8}
 .gtile{position:relative}.gck{display:none}
 body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
 .gck svg{opacity:0}body.gsel .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}body.gsel .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}body.gsel .gtile.picked .gck svg{opacity:1}
@@ -260,7 +260,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
-    <div class="gtool"><div class="seg gshow" id="g-show" role="group" aria-label="Vidéos à afficher"><button type="button" data-gshow="all">Toutes</button><button type="button" data-gshow="none">Sans passe</button><button type="button" data-gshow="some">Avec passe</button></div><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
+    <div class="gtool"><div class="seg gshow" id="g-show" role="group" aria-label="Vidéos à afficher"><button type="button" data-gshow="all">Toutes</button><button type="button" data-gshow="none">Sans passe</button><button type="button" data-gshow="some">Avec passe</button></div><button type="button" class="chip sm" id="g-todo" aria-pressed="false">À traiter</button><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
     <h3 class="gh" id="g-h2">Dans tes passes</h3><div id="g-all" class="ggrid"></div>
   </section>
@@ -858,7 +858,8 @@ function library(){const m=new Map();
 /* Lieu d’une vidéo : celui de ses passes (le plus fréquent s’il y en a plusieurs). */
 function vidPlace(x){if(x.vplace)return x.vplace;const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
 let gShow=load('wcs-vshow','all');if(!['all','none','some'].includes(gShow))gShow='all';
-function galVisible(lib){return lib.filter(x=>gShow==='all'||(gShow==='none'?!x.passes.length:!!x.passes.length))}
+let gTodo=load('wcs-vtodo',false)===true;
+function galVisible(lib){return lib.filter(x=>(!gTodo||!x.vdone)&&(gShow==='all'||(gShow==='none'?!x.passes.length:!!x.passes.length)))}
 function groupTiles(list,vt,byPlace,tag){if(!byPlace)return list.map(vt).join('');let h='';
   const groups=new Map();list.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
   [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}${tag?` <em class="gtag">${tag}</em>`:''}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
@@ -899,16 +900,17 @@ function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
   if(!$('#g-up').classList.contains('busy')){$('#g-up').hidden=!pend;$('#g-up').classList.remove('bad');$('#g-up').textContent=pend?`${pl(pend,'vidéo')} en cours de compression : elle${pend>1?'s':''} apparaîtr${pend>1?'ont':'a'} ici automatiquement.`:''}
   $('#g-add').hidden=!assets||!canWrite;
-  const lib=library(),todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);
+  const allV=library(),lib=gTodo?allV.filter(x=>!x.vdone):allV,todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);
   $('#g-h1').textContent=`À classer (${todo.length})`;
+  {const b=$('#g-todo'),n=allV.filter(x=>!x.vdone).length;b.classList.toggle('on',gTodo);b.setAttribute('aria-pressed',String(gTodo));b.innerHTML=`À traiter <small>${n}</small>`}
   const byPlace=$('#g-vsort').value==='place';
   document.querySelectorAll('#g-show [data-gshow]').forEach(b=>{const k=b.dataset.gshow,on=k===gShow,n=k==='all'?lib.length:k==='none'?todo.length:used.length;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.innerHTML=`${k==='all'?'Toutes':k==='none'?'Sans passe':'Avec passe'}<small>${n}</small>`});
   $('#g-h1').hidden=$('#g-inbox').hidden=gShow==='some';$('#g-h2').hidden=$('#g-all').hidden=gShow==='none';
-  $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace),'à classer'):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
+  $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace),'à classer'):`<p class="hint" style="grid-column:1/-1">${!loaded?esc(statusMsg):gTodo&&allV.some(x=>!x.passes.length)?'Toutes les vidéos à classer sont traitées.':'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.'}</p>`;
   $('#g-h2').textContent=`Dans tes passes (${used.length})`;
   const vt=x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt);
   const h=groupTiles(used,vt,byPlace);
-  $('#g-all').html=used.length?h:'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
+  $('#g-all').html=used.length?h:`<p class="hint" style="grid-column:1/-1">${gTodo&&allV.some(x=>x.passes.length)?'Toutes les vidéos de tes passes sont traitées.':'Aucune vidéo rangée pour l’instant.'}</p>`;
   markGalSel();
 }
 const fresh=new Set(),imp={items:[],run:false,pick:0,prepT:0,freshT:0};
@@ -1353,6 +1355,7 @@ let hyQ=0;const hyObs=new MutationObserver(()=>{if(hyQ)return;hyQ=requestAnimati
 vcScan();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted&&navigator.storage.persisted().then(x=>{if(!x)navigator.storage.persist().catch(()=>{})}).catch(()=>{})}catch(e){}$('#g-new').onclick=newFromGal;
 $('#g-q').addEventListener('input',renderGalList);
 $('#g-vsort').value=load('wcs-vsort2','place')==='recent'?'recent':'place';
+$('#g-todo').onclick=()=>{gTodo=!gTodo;store('wcs-vtodo',gTodo);renderGal();updSel()};
 $('#g-vsort').addEventListener('change',e=>{store('wcs-vsort2',e.target.value);renderGal()});
 ;
 $('#g-sort').value=load('wcs-gsort','type')==='place'?'place':'type';
