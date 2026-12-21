@@ -179,7 +179,7 @@ button.bar{cursor:pointer}
 #so-lv{margin:10px 0}
 .ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}
 .gs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.gtool{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:18px 0 -6px}.gtool label{color:var(--mute);font-size:14px}
+.gtool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 -6px}.gshow{flex:1 1 auto;flex-wrap:nowrap;gap:6px}.gshow button{flex:0 1 auto;min-height:40px;padding:0 10px;font-size:14px;white-space:nowrap}.gshow small{opacity:.65;margin-left:3px}.gtool select{margin-left:auto}
 .gtile{position:relative}.gck{display:none}
 body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
 .gck svg{opacity:0}body.gsel .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}body.gsel .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}body.gsel .gtile.picked .gck svg{opacity:1}
@@ -251,7 +251,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
-    <div class="gtool"><label for="g-vsort">Classer les vidéos</label><select id="g-vsort"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
+    <div class="gtool"><div class="seg gshow" id="g-show" role="group" aria-label="Vidéos à afficher"><button type="button" data-gshow="all">Toutes</button><button type="button" data-gshow="none">Sans passe</button><button type="button" data-gshow="some">Avec passe</button></div><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
     <h3 class="gh" id="g-h2">Dans tes passes</h3><div id="g-all" class="ggrid"></div>
   </section>
@@ -832,6 +832,8 @@ function library(){const m=new Map();
   return [...m.values()].sort((a,b)=>((b.rec||b.at||0)-(a.rec||a.at||0))||cmpS(vlabel(a),vlabel(b)))}
 /* Lieu d’une vidéo : celui de ses passes (le plus fréquent s’il y en a plusieurs). */
 function vidPlace(x){if(x.vplace)return x.vplace;const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
+let gShow=load('wcs-vshow','all');if(!['all','none','some'].includes(gShow))gShow='all';
+function galVisible(lib){return lib.filter(x=>gShow==='all'||(gShow==='none'?!x.passes.length:!!x.passes.length))}
 function groupTiles(list,vt,byPlace){if(!byPlace)return list.map(vt).join('');let h='';
   const groups=new Map();list.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
   [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
@@ -843,6 +845,8 @@ function renderGal(){
   const lib=library(),todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);
   $('#g-h1').textContent=`À classer (${todo.length})`;
   const byPlace=$('#g-vsort').value==='place';
+  document.querySelectorAll('#g-show [data-gshow]').forEach(b=>{const k=b.dataset.gshow,on=k===gShow,n=k==='all'?lib.length:k==='none'?todo.length:used.length;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.innerHTML=`${k==='all'?'Toutes':k==='none'?'Sans passe':'Avec passe'}<small>${n}</small>`});
+  $('#g-h1').hidden=$('#g-inbox').hidden=gShow==='some';$('#g-h2').hidden=$('#g-all').hidden=gShow==='none';
   $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace)):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
   $('#g-h2').textContent=`Dans tes passes (${used.length})`;
   const vt=x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt);
@@ -1149,7 +1153,7 @@ function updSel(){
   const qs=$('#q-sel');qs.hidden=!canWrite||selMode||!(view==='passes'?passes.length:vids?lib.length:0);qs.classList.toggle('solo',vids);qs.setAttribute('aria-label',vids?'Sélectionner des vidéos':'Sélectionner des passes');
   const S=vids?vSel:selIds,n=S.size;$('#sel-n').textContent=n?(vids?pl(n,'vidéo sélectionnée','vidéos sélectionnées'):pl(n,'passe sélectionnée','passes sélectionnées')):(vids?'Touche des vidéos':'Touche des passes');
   $('#sel-edit').disabled=!n;$('#sel-edit').textContent=vids?'Lieu':'Modifier';
-  const vis=vids?lib.map(x=>x.id):filtered().map(p=>p.id),all=vis.length&&vis.every(id=>S.has(id));$('#sel-all').textContent=all?'Aucune':'Tout';
+  const vis=vids?galVisible(lib).map(x=>x.id):filtered().map(p=>p.id),all=vis.length&&vis.every(id=>S.has(id));$('#sel-all').textContent=all?'Aucune':'Tout';
 }
 function markGalSel(){const on=selMode&&view==='videos';document.body.classList.toggle('gsel',on);document.querySelectorAll('#v-gal .gtile[data-gal]').forEach(t=>{const p=on&&vSel.has(t.dataset.gal);t.classList.toggle('picked',p);t.setAttribute('aria-pressed',on?String(p):'false')})}
 function setSelMode(on){selMode=on;selView=view;if(!on){selIds.clear();vSel.clear()}if(view==='videos')markGalSel();else renderList();updSel();$('#fab').hidden=!canWrite||view!=='passes'||selMode}
@@ -1207,7 +1211,7 @@ $('#q-sel').onclick=()=>setSelMode(true);$('#sel-x').onclick=()=>setSelMode(fals
 $('#sel-edit').onclick=()=>view==='videos'?openVPlace():openBulk();
 $('#vp-cancel').onclick=closeVPlace;$('#vp-go').onclick=()=>applyVPlace(false);$('#vp-go2').onclick=()=>applyVPlace(false);$('#vp-clear').onclick=()=>applyVPlace(true);
 document.getElementById('vp-place').addEventListener('input',()=>markPlaces('vp-places'));
-$('#sel-all').onclick=()=>{if(view==='videos'){const vis=library().map(x=>x.id);if(vis.length&&vis.every(id=>vSel.has(id)))vSel.clear();else vis.forEach(id=>vSel.add(id));markGalSel();updSel();return}const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
+$('#sel-all').onclick=()=>{if(view==='videos'){const vis=galVisible(library()).map(x=>x.id);if(vis.length&&vis.every(id=>vSel.has(id)))vSel.clear();else vis.forEach(id=>vSel.add(id));markGalSel();updSel();return}const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
 $('#gp-cancel').onclick=closeBulk;$('#gp-go').onclick=applyBulk;$('#gp-go2').onclick=applyBulk;
 $('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('#gp-holdxw').hidden=!n;if(n)$('#gp-holdx').focus()});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
@@ -1323,6 +1327,7 @@ document.addEventListener('click',e=>{
   if(d.delok){delPass(d.delok);return}
   if(d.delno!==undefined){renderDetail();return}
   if(d.sv){const box=t.parentElement;const v=box.id==='f-beats'&&box.dataset.val===d.sv?'':d.sv;setSeg(box.id,v);return}
+  if(d.gshow){gShow=d.gshow;store('wcs-vshow',gShow);renderGal();updSel();return}
   if(d.gal){if(selMode&&view==='videos'){vSel.has(d.gal)?vSel.delete(d.gal):vSel.add(d.gal);markGalSel();updSel();return}openGal(d.gal);return}
   if(d.assign){assignTo(d.assign);return}
   if(d.unassign){unassign(d.unassign);return}
