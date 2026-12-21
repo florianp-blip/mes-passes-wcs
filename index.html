@@ -76,7 +76,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .empty h2{font-size:26px;line-height:1.15;margin:18px 0 8px}
 .empty p{color:var(--mute);margin:0 auto 18px;max-width:30em}
 .none{padding:22px 4px;color:var(--mute)}
-.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior:contain}
 .shead{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 6px) max(8px,env(safe-area-inset-right,0px)) 6px max(8px,env(safe-area-inset-left,0px))}
 .stitle{text-align:center;font-weight:700;font-size:15px;line-height:1.25;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .hbtn{min-height:44px;padding:0 10px;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;border-radius:10px;cursor:pointer;white-space:nowrap}
@@ -346,15 +346,15 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 </div>
 <datalist id="dl-type"></datalist><datalist id="dl-place"></datalist>
 <div id="selbar" class="selbar" hidden role="toolbar" aria-label="Sélection"><button id="sel-x" class="selx" aria-label="Terminer la sélection">×</button><span id="sel-n" aria-live="polite"></span><button id="sel-all" class="btn ghost sm">Tout</button><button id="sel-edit" class="btn sm" disabled>Modifier</button></div>
-<div id="bulk" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="bk-title">
-  <div class="shead"><button class="hbtn" id="bk-cancel">Annuler</button><span id="bk-title" class="stitle"></span><button class="hbtn acc" id="bk-go">Appliquer</button></div>
+<div id="bulk" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="gp-title">
+  <div class="shead"><button class="hbtn" id="gp-cancel">Annuler</button><span id="gp-title" class="stitle"></span><button class="hbtn acc" id="gp-go">Appliquer</button></div>
   <div class="sbody wrap">
     <p class="hint" style="margin-top:0">Seuls les champs que tu changes ici seront modifiés. Le reste de chaque passe ne bouge pas.</p>
-    <div class="fld"><label for="bk-place" class="flab">Où je l’ai apprise</label><p class="bknow" id="bk-placenow"></p><input id="bk-place" list="dl-place" autocomplete="off" placeholder="Ne pas changer"><div class="chips plcs" id="bk-places" data-for="bk-place"></div></div>
-    <div class="fld"><label for="bk-hold" class="flab">Départ : position des mains</label><p class="bknow" id="bk-holdnow"></p><select id="bk-hold"></select></div>
-    <label class="fld" id="bk-holdxw" hidden><span>Autre position de départ</span><input id="bk-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
-    <fieldset class="fld"><legend>Nombre de temps</legend><p class="bknow" id="bk-beatsnow"></p><div class="seg" id="bk-beats"></div></fieldset>
-    <div class="formend"><button type="button" class="btn" id="bk-go2">Appliquer</button></div>
+    <div class="fld"><label for="gp-place" class="flab">Où je l’ai apprise</label><p class="bknow" id="gp-placenow"></p><input id="gp-place" list="dl-place" autocomplete="off" placeholder="Ne pas changer"><div class="chips plcs" id="gp-places" data-for="gp-place"></div></div>
+    <div class="fld"><label for="gp-hold" class="flab">Départ : position des mains</label><p class="bknow" id="gp-holdnow"></p><select id="gp-hold"></select></div>
+    <label class="fld" id="gp-holdxw" hidden><span>Autre position de départ</span><input id="gp-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
+    <fieldset class="fld"><legend>Nombre de temps</legend><p class="bknow" id="gp-beatsnow"></p><div class="seg" id="gp-beats"></div></fieldset>
+    <div class="formend"><button type="button" class="btn" id="gp-go2">Appliquer</button></div>
   </div>
 </div>
 <div id="toast" class="toast" hidden role="status"><span id="t-msg"></span><button id="t-act" hidden></button></div>
@@ -1014,7 +1014,12 @@ function show(v){
   document.querySelectorAll('.tabs a').forEach(a=>{const on=a.dataset.v===v;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   render();window.scrollTo(0,0);
 }
-function lock(){const open=['#detail','#edit','#filters','#gal','#bulk'].some(s=>!$(s).hidden);document.documentElement.style.overflow=open?'hidden':''}
+/* Fiche ouverte : la page derrière est figée (body en position fixe). Sur iPhone, une page défilée derrière une fiche décale le curseur des cases. */
+let lockY=null;
+function lock(){const open=[...document.querySelectorAll('.sheet')].some(x=>!x.hidden),b=document.body,st=b.style;
+  if(open&&lockY==null){lockY=window.scrollY||0;st.position='fixed';st.top=-lockY+'px';st.left='0';st.right='0';st.width='100%';document.documentElement.style.overflow='hidden'}
+  else if(!open&&lockY!=null){const y=lockY;lockY=null;st.position=st.top=st.left=st.right=st.width='';document.documentElement.style.overflow='';window.scrollTo(0,y)}}
+try{new MutationObserver(()=>lock()).observe(document.body,{subtree:true,attributes:true,attributeFilter:['hidden']})}catch(e){}
 let tt=null,tAct=null;
 function toast(msg,act,fn,ms){
   $('#t-msg').textContent=msg;const b=$('#t-act');b.hidden=!act;b.textContent=act||'';tAct=fn||null;$('#toast').hidden=false;
@@ -1075,31 +1080,31 @@ function setSelMode(on){selMode=on;if(!on)selIds.clear();renderList();updSel();$
 function nowLine(ps,k,lab){const c=new Map();ps.forEach(p=>{const v=p[k]||'';c.set(v,(c.get(v)||0)+1)});const e=[...c].sort((a,b)=>b[1]-a[1]);
   if(e.length===1)return `Actuellement : ${e[0][0]?lab(e[0][0]):'non précisé'}${ps.length>1?' pour toutes':''}`;
   return 'Actuellement : '+e.slice(0,3).map(([v,n])=>`${v?lab(v):'non précisé'} (${n})`).join(', ')+(e.length>3?`, et ${e.length-3} autre${e.length>4?'s':''}`:'')}
-function bkBeats(v){const box=$('#bk-beats');box.dataset.val=v;box.innerHTML=[['__keep','Ne pas changer'],...BEATS,['','Non précisé']].map(([k,l])=>`<button type="button" data-bb="${k}" class="${k===v?'on':''}" aria-pressed="${k===v}">${l}</button>`).join('')}
+function bkBeats(v){const box=$('#gp-beats');box.dataset.val=v;box.innerHTML=[['__keep','Ne pas changer'],...BEATS,['','Non précisé']].map(([k,l])=>`<button type="button" data-bb="${k}" class="${k===v?'on':''}" aria-pressed="${k===v}">${l}</button>`).join('')}
 function openBulk(){
   if(!canWrite||!selIds.size)return;fillDatalists();
   const ps=[...selIds].map(id=>byId.get(id)).filter(Boolean);bk={ids:ps.map(p=>p.id)};
-  $('#bk-title').textContent=`Modifier ${pl(ps.length,'passe')}`;
-  $('#bk-place').value='';$('#bk-placenow').textContent=nowLine(ps,'place',v=>v);
-  placeChips('bk-places');
+  $('#gp-title').textContent=`Modifier ${pl(ps.length,'passe')}`;
+  $('#gp-place').value='';$('#gp-placenow').textContent=nowLine(ps,'place',v=>v);
+  placeChips('gp-places');
   const holds=[...new Set([...HOLDS,...passes.map(p=>p.hold).filter(Boolean)])];
-  $('#bk-hold').innerHTML='<option value="__keep">Ne pas changer</option><option value="">Non précisé</option>'+holds.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'<option value="__new">Autre position…</option>';
-  $('#bk-hold').value='__keep';$('#bk-holdxw').hidden=true;$('#bk-holdx').value='';$('#bk-holdnow').textContent=nowLine(ps,'hold',v=>v);
-  bkBeats('__keep');$('#bk-beatsnow').textContent=nowLine(ps,'beats',beatsLabel);
+  $('#gp-hold').innerHTML='<option value="__keep">Ne pas changer</option><option value="">Non précisé</option>'+holds.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')+'<option value="__new">Autre position…</option>';
+  $('#gp-hold').value='__keep';$('#gp-holdxw').hidden=true;$('#gp-holdx').value='';$('#gp-holdnow').textContent=nowLine(ps,'hold',v=>v);
+  bkBeats('__keep');$('#gp-beatsnow').textContent=nowLine(ps,'beats',beatsLabel);
   $('#bulk').hidden=false;$('#bulk').scrollTop=0;lock();
 }
 function closeBulk(){$('#bulk').hidden=true;bk=null;lock()}
 async function applyBulk(){
   if(!bk)return;const ch={};
-  const pv=canonPlace($('#bk-place').value,new Set(bk.ids));if(pv)ch.place=pv;
-  const hs=$('#bk-hold').value;if(hs==='__new'){const x=$('#bk-holdx').value.trim();if(x)ch.hold=x}else if(hs!=='__keep')ch.hold=hs;
-  const bv=$('#bk-beats').dataset.val;if(bv!=='__keep')ch.beats=bv;
+  const pv=canonPlace($('#gp-place').value,new Set(bk.ids));if(pv)ch.place=pv;
+  const hs=$('#gp-hold').value;if(hs==='__new'){const x=$('#gp-holdx').value.trim();if(x)ch.hold=x}else if(hs!=='__keep')ch.hold=hs;
+  const bv=$('#gp-beats').dataset.val;if(bv!=='__keep')ch.beats=bv;
   const keys=Object.keys(ch);if(!keys.length){toast('Choisis au moins une valeur à changer.');return}
   const ids=bk.ids.filter(id=>byId.has(id)),prev=new Map(ids.map(id=>{const p=byId.get(id),o={};keys.forEach(k=>o[k]=p[k]||'');return [id,o]}));
-  [$('#bk-go'),$('#bk-go2')].forEach(b=>b.disabled=true);
+  [$('#gp-go'),$('#gp-go2')].forEach(b=>b.disabled=true);
   const run=async(list,fn)=>{let ok=0,i=0;const w=async()=>{while(i<list.length){const id=list[i++];if(await write(id,()=>ref(id).update({...fn(id),updatedAt:Date.now()})))ok++}};await Promise.all([w(),w(),w()]);return ok};
   const ok=await run(ids,()=>ch);
-  [$('#bk-go'),$('#bk-go2')].forEach(b=>b.disabled=false);
+  [$('#gp-go'),$('#gp-go2')].forEach(b=>b.disabled=false);
   if(!ok)return;closeBulk();setSelMode(false);
   const what=[ch.place!=null&&'lieu',ch.hold!=null&&'départ',ch.beats!=null&&'temps'].filter(Boolean).join(', ');
   toast(`${pl(ok,'passe modifiée','passes modifiées')} (${what})`,'Annuler',()=>run(ids,id=>prev.get(id)).then(n=>n&&toast('Modifications annulées')),8000);
@@ -1107,13 +1112,13 @@ async function applyBulk(){
 $('#q-sel').onclick=()=>setSelMode(true);$('#sel-x').onclick=()=>setSelMode(false);
 $('#sel-edit').onclick=openBulk;
 $('#sel-all').onclick=()=>{const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
-$('#bk-cancel').onclick=closeBulk;$('#bk-go').onclick=applyBulk;$('#bk-go2').onclick=applyBulk;
-$('#bk-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('#bk-holdxw').hidden=!n;if(n)$('#bk-holdx').focus()});
+$('#gp-cancel').onclick=closeBulk;$('#gp-go').onclick=applyBulk;$('#gp-go2').onclick=applyBulk;
+$('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('#gp-holdxw').hidden=!n;if(n)$('#gp-holdx').focus()});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
   if(d.pick){selIds.has(d.pick)?selIds.delete(d.pick):selIds.add(d.pick);renderList();updSel();return}
   if(d.bb!==undefined){bkBeats(d.bb);return}
   if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id)}});
-['f-place','bk-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'bk-places')));
+['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk()});
 
 /* ---------- événements ---------- */
