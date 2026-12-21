@@ -177,7 +177,11 @@ button.bar{cursor:pointer}
 .sx{flex:none;width:48px;border:0;border-left:1px solid var(--line);background:none;color:var(--mute);font-size:22px;cursor:pointer}
 .crow .pk{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--mute);margin-top:-2px}.crow.picked .pk{background:var(--acc);border-color:var(--acc);color:var(--accink)}
 #so-lv{margin:10px 0}
-.ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}.ghrow .gh{margin:0}.ghrow select{flex:none}
+.ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}
+.gs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gin:empty{display:none}.gin .gprow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.gin .gprow:first-child{border-top:0}.gin .gprow .crow{flex:1;border-top:0}
+.gpx{flex:none;border:0;border-left:1px solid var(--line);background:none;color:var(--lv3);font:inherit;font-size:14px;font-weight:600;padding:0 14px;min-height:44px;cursor:pointer}
+.crow.has .ci{color:var(--lv1);font-weight:800;font-size:15px}.ghrow .gh{margin:0}.ghrow select{flex:none}
 .ggh{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;margin:12px 2px 0;font-size:15px}.ggh span+span{color:var(--mute);font-weight:600}
 .gsr{display:flex;gap:8px}.gsr input{flex:1;min-width:0}.gsr select{flex:none}
 .keep{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:10px 0 14px;cursor:pointer}.keep input{width:22px;height:22px;flex:none;accent-color:var(--acc);margin:1px 0 0}
@@ -237,13 +241,13 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 
   <section id="v-gal" class="wrap" hidden>
     <h2 class="vh">Vidéos</h2>
-    <p class="hint">Importe tes vidéos, regarde-les, puis range-les dans une passe existante ou dans une nouvelle passe.</p>
+    <p class="hint">Chaque vidéo n’apparaît qu’une fois. Touche-la pour la regarder et l’attribuer à une ou plusieurs passes.</p>
     <label class="btn" id="g-add" style="margin-top:8px"><input type="file" id="g-file" class="vh-in" accept="video/*" multiple>Importer des vidéos</label>
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
-    <div class="ghrow"><h3 class="gh" id="g-h2">Dans tes passes</h3><select id="g-vsort" aria-label="Classer les vidéos"><option value="type">Par type</option><option value="place">Par lieu</option></select></div><div id="g-all" class="ggrid"></div>
+    <h3 class="gh" id="g-h2">Dans tes passes</h3><div id="g-all" class="ggrid"></div>
   </section>
 
   <section id="v-soir" class="wrap" hidden>
@@ -311,14 +315,14 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 <div id="gal" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="g-title">
   <div class="shead"><button class="hbtn" id="g-back">‹ Retour</button><span id="g-title" class="stitle"></span><span style="width:60px"></span></div>
   <div class="sbody wrap"><div id="g-player"></div>
-    <p class="hint" id="g-from" hidden></p>
-    <p class="hint">Place A et B pour n’attribuer qu’un passage : chaque passe garde son propre A–B.</p>
-    <label class="keep" id="g-keepw"><input type="checkbox" id="g-keep"> Garder la vidéo dans « À classer » pour l’attribuer aussi à d’autres passes</label>
-    <button class="btn wide" id="g-new" style="margin-top:6px">Nouvelle passe avec cette vidéo</button>
-    <div class="delzone" id="g-del" style="margin-top:10px"></div>
-    <h3 class="dh">Ou l’ajouter à une passe existante</h3>
+    <h3 class="dh" id="g-inh"></h3>
+    <div id="g-in" class="list compact gin"></div>
+    <h3 class="dh">L’ajouter à d’autres passes</h3>
+    <p class="hint" style="margin-top:0">Touche autant de passes que tu veux. Place A et B avant pour n’ajouter qu’un passage : chaque passe garde son propre A–B.</p>
+    <button class="btn ghost wide" id="g-new" style="margin:4px 0 12px">＋ Nouvelle passe avec cette vidéo</button>
     <div class="gsr"><input id="g-q" class="fld2" type="search" placeholder="Chercher une passe" autocomplete="off" aria-label="Chercher une passe"><select id="g-sort" aria-label="Classer les passes"><option value="type">Par type</option><option value="place">Par lieu</option></select></div>
     <div id="g-list" class="list compact" style="margin-top:8px"></div>
+    <div class="delzone" id="g-del" style="margin-top:22px"></div>
   </div>
 </div>
 
@@ -806,18 +810,22 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidN++;else
 const okId=id=>/^[A-Za-z0-9_-]{8,64}$/.test(id||'');
 const tAt=x=>(isFinite(+x)&&+x>0.1?+x:0.1).toFixed(1);
 function tile(id,attr,title,sub,at){return `<button class="gtile${fresh.has(id)?' fresh':''}" ${attr}><span class="gimg" data-th="${id}" data-at="${tAt(at)}"></span><span class="gt">${esc(title)}</span>${sub?`<span class="gs">${esc(sub)}</span>`:''}</button>`}
+/* Bibliothèque : chaque vidéo une seule fois, avec les passes qui l’utilisent. */
+function library(){const m=new Map();
+  const add=(id,o)=>{let x=m.get(id);if(!x){x={id,name:o.name||'Vidéo',size:o.size||0,...vmeta(o),at:o.createdAt||0,passes:[],inbox:false,thAt:0};m.set(id,x)}return x};
+  inbox.forEach(g=>{if(!okId(g.id))return;const x=add(g.id,g);x.inbox=true;x.at=g.createdAt||x.at});
+  passes.forEach(p=>(p.videos||[]).forEach(v=>{if(!okId(v.id))return;const x=add(v.id,v);if(!x.passes.includes(p))x.passes.push(p);if(!x.thAt&&v.ab&&v.ab.a)x.thAt=v.ab.a}));
+  return [...m.values()].sort((a,b)=>((b.rec||b.at||0)-(a.rec||a.at||0))||cmpS(vlabel(a),vlabel(b)))}
+function libGet(id){return library().find(x=>x.id===id)||null}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
   if(!$('#g-up').classList.contains('busy')){$('#g-up').hidden=!pend;$('#g-up').classList.remove('bad');$('#g-up').textContent=pend?`${pl(pend,'vidéo')} en cours de compression : elle${pend>1?'s':''} apparaîtr${pend>1?'ont':'a'} ici automatiquement.`:''}
   $('#g-add').hidden=!assets||!canWrite;
-  const ib=inbox.filter(g=>okId(g.id));
-  $('#g-h1').textContent=`À classer (${ib.length})`;
-  $('#g-inbox').html=ib.length?ib.map(g=>tile(g.id,`data-gal="${g.id}"`,vlabel(g),g.createdAt?new Date(g.createdAt).toLocaleDateString('fr-FR'):'')).join(''):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
-  const gk=$('#g-vsort').value==='place'?'place':'type';
-  const all=[];[...passes].sort((a,b)=>byKey(gk,a,b)).forEach(p=>(p.videos||[]).forEach(v=>{if(okId(v.id))all.push([p,v])}));
-  const cnt=new Map();all.forEach(([p])=>cnt.set(p[gk]||'',(cnt.get(p[gk]||'')||0)+1));let last=null;
-  $('#g-h2').textContent=`Dans tes passes (${all.length})`;
-  $('#g-all').html=all.length?all.map(([p,v])=>{const k=p[gk]||'';const h=k!==last?`<h4 class="ggh"><span>${esc(k||(gk==='type'?'Sans type':'Lieu non précisé'))}</span><span>${cnt.get(k)}</span></h4>`:'';last=k;return h+tile(v.id,`data-open="${esc(p.id)}"`,p.name,(gk==='type'?p.place:p.type)||'',v.ab&&v.ab.a)}).join(''):'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
+  const lib=library(),todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);
+  $('#g-h1').textContent=`À classer (${todo.length})`;
+  $('#g-inbox').html=todo.length?todo.map(x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')).join(''):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
+  $('#g-h2').textContent=`Dans tes passes (${used.length})`;
+  $('#g-all').html=used.length?used.map(x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt)).join(''):'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
 }
 const fresh=new Set(),imp={items:[],run:false,pick:0,prepT:0,freshT:0};
 const IMPI={wait:'·',check:'…',save:'…',ok:'✓',dup:'!',job:'⧗',err:'×'};
@@ -867,44 +875,58 @@ async function galUpload(files){
 function impPrep(){if(!imp.pick||imp.run||Date.now()-imp.pick>120000)return;imp.pick=0;imp.items=[];
   $('#gi-t').textContent='Préparation des vidéos…';$('#gi-s').textContent='L’iPhone prépare les vidéos choisies : ça peut prendre quelques secondes par vidéo.';$('#gi-list').innerHTML='';$('#gi-x').hidden=false;$('#gi-bar').hidden=false;$('#gi-bar').classList.add('ind');impShow(true);
   clearTimeout(imp.prepT);imp.prepT=setTimeout(()=>{if(!imp.run)impShow(false)},45000)}
-function openGal(id){const g=inbox.find(x=>x.id===id);if(!g||!okId(g.id))return;showViewer({id:g.id,name:g.name,size:g.size,...vmeta(g),src:'inbox'})}
-function openGalFrom(pid,vid){const p=byId.get(pid),v=p&&(entryOf(p,vid)||(p.videos||[]).find(x=>x.id===vid));if(!v||!okId(v.id))return;showViewer({id:v.id,name:v.name,size:v.size,...vmeta(v),src:pid})}
+function openGal(id){const x=libGet(id);if(!x)return;showViewer({id:x.id,name:x.name,size:x.size,...vmeta(x),src:'lib'})}
+function openGalFrom(pid,vid){const p=byId.get(pid),v=p&&(entryOf(p,vid)||(p.videos||[]).find(x=>x.id===vid));if(!v||!okId(v.id))return;openGal(v.id)}
 const usedP=id=>passes.some(p=>(p.videos||[]).some(v=>v.id===id));
-function delBtn(g){return `<button class="btn danger" id="g-delb">${usedP(g.id)?'Retirer de « À classer »':'Supprimer cette vidéo'}</button>`}
-function galLabel(g){const p=g.src&&g.src!=='inbox'?byId.get(g.src):null;return vlabel(g,p&&p.place)}
+function delBtn(g){return usedP(g.id)?'<p class="hint" style="margin:0">Pour supprimer cette vidéo, retire-la d’abord de ses passes.</p>':'<button class="btn danger" id="g-delb">Supprimer cette vidéo</button>'}
+function galLabel(g){return vlabel(g)}
 function showViewer(g){
-  galCur=g;const fromP=g.src!=='inbox'?byId.get(g.src):null;
+  galCur=g;
   $('#g-title').textContent=galLabel(g);
   $('#g-player').innerHTML=`<div class="vid" data-gid="${g.id}"><p class="vcap"><span class="vn">${esc(galLabel(g))}</span>${canWrite?'<button data-vc="ren">Renommer</button>':''}</p><div class="vframe"><video data-src="${g.id}" data-auto="1" controls playsinline preload="metadata"></video></div><div class="seekrow" hidden><input type="range" class="seek" min="0" max="1000" value="0" aria-label="Position dans la vidéo"><span class="tcur">0:00,0</span></div><div class="vctl"><button data-vc="rate" data-r="0.5">0,5×</button><button data-vc="rate" data-r="0.75">0,75×</button><button data-vc="rate" data-r="1" class="on">1×</button><button data-vc="mir">Miroir</button></div><div class="vab"><button data-vc="a">Début A</button><button data-vc="b">Fin B</button><button data-vc="ab" disabled>Boucler A–B</button><button data-vc="abx" hidden>Effacer A–B</button></div></div>`;
-  $('#g-from').hidden=!fromP;$('#g-from').textContent=fromP?`Vidéo de « ${fromP.name} » : choisis une autre passe à qui l’attribuer.`:'';
-  $('#g-keepw').hidden=!!fromP||!canWrite;$('#g-keep').checked=false;
-  $('#g-new').hidden=!canWrite;$('#g-q').value='';
-  $('#g-del').innerHTML=canWrite&&!fromP?delBtn(g):'';
+  $('#g-new').hidden=!canWrite;$('#g-q').value='';$('#g-del').innerHTML='';
   renderGalList();$('#gal').hidden=false;$('#gal').scrollTop=0;lock();
 }
 function closeGal(){pauseIn('#g-player');$('#g-player').innerHTML='';$('#gal').hidden=true;galCur=null;lock()}
+const exLabel=v=>v.ab&&v.ab.a!=null&&v.ab.b!=null&&+v.ab.b>+v.ab.a?`A–B ${fmt(v.ab.a)}–${fmt(v.ab.b)}`:'vidéo entière';
+function renderGalIn(){
+  const id=galCur.id,ps=passes.filter(p=>(p.videos||[]).some(v=>v.id===id)).sort((a,b)=>cmpS(a.name,b.name));
+  $('#g-inh').textContent=ps.length?`Dans ${pl(ps.length,'passe')}`:'Dans aucune passe pour l’instant';
+  $('#g-in').innerHTML=ps.map(p=>{const l=lvOf(p.level),ex=(p.videos||[]).filter(v=>v.id===id).map(exLabel).join(' · ');return `<div class="gprow"><button class="crow" data-gopass="${esc(p.id)}"><span class="cdot" style="background:${l.c}"></span><span class="cb"><span class="cn">${esc(p.name)}</span><span class="cm">${esc(ex)}</span></span></button>${canWrite?`<button class="gpx" data-unassign="${esc(p.id)}" aria-label="Retirer de « ${esc(p.name)} »">Retirer</button>`:''}</div>`}).join('');
+  if(!$('#g-del').querySelector('#g-delok'))$('#g-del').innerHTML=canWrite?delBtn(galCur):'';
+}
 function renderGalList(){
   if(!galCur)return;
-  if(galCur.src==='inbox'&&!inbox.some(x=>x.id===galCur.id)){closeGal();return}
+  if(!inbox.some(x=>x.id===galCur.id)&&!usedP(galCur.id)){closeGal();return}
+  renderGalIn();
   const words=norm($('#g-q').value).split(/\s+/).filter(Boolean);
   const gk=$('#g-sort').value==='place'?'place':'type';
   const list=[...passes].filter(p=>words.every(w=>norm([p.name,p.type,p.place].join(' ')).includes(w))).sort((a,b)=>byKey(gk,a,b));
-  const row=p=>{const l=lvOf(p.level),meta=[gk==='type'?p.place:p.type,(p.videos||[]).length?pl(p.videos.length,'vidéo'):''].filter(Boolean).map(esc).join(' · ');return `<button class="crow" data-assign="${esc(p.id)}"><span class="cdot" style="background:${l.c}"></span><span class="cb"><span class="cn">${esc(p.name)}</span>${meta?`<span class="cm">${meta}</span>`:''}</span><span class="ci">+</span></button>`};
+  const row=p=>{const l=lvOf(p.level),n=(p.videos||[]).filter(v=>v.id===galCur.id).length,meta=[gk==='type'?p.place:p.type,n?(n>1?`déjà ${n} fois`:'déjà dedans'):''].filter(Boolean).map(esc).join(' · ');return `<button class="crow${n?' has':''}" data-assign="${esc(p.id)}"><span class="cdot" style="background:${l.c}"></span><span class="cb"><span class="cn">${esc(p.name)}</span>${meta?`<span class="cm">${meta}</span>`:''}</span><span class="ci">${n?'✓':'+'}</span></button>`};
   $('#g-list').innerHTML=!canWrite?'':list.length?grouped(list,gk,row):'<p class="hint" style="padding:12px 14px">Aucune passe ne correspond.</p>';
 }
 function curAB(){const box=$('#g-player .vid');if(!box)return null;const a=box.dataset.a,b=box.dataset.b,r1=x=>Math.round(+x*10)/10;return a&&b&&+b>+a?{a:r1(a),b:r1(b),on:true}:null}
 function assignTo(pid){
   const g=galCur,p=byId.get(pid);if(!g||!p||!canWrite)return;
-  const ab=curAB(),keep=g.src==='inbox'&&$('#g-keep').checked,had=(p.videos||[]).some(v=>v.id===g.id);
-  write(pid,()=>{const cur=byId.get(pid),vids=[...((cur&&cur.videos)||[])],v={id:g.id,name:g.name||'Vidéo',size:g.size||0,...vmeta(g)};if(vids.some(x=>x.id===g.id))v.k=newVk(g.id);if(ab)v.ab=ab;vids.push(v);return ref(pid).update({videos:vids,updatedAt:Date.now()})}).then(ok=>{
-    if(!ok)return;
-    const msg=`Vidéo ajoutée ${had?'une nouvelle fois ':''}à « ${p.name} »${ab?` (A–B ${fmt(ab.a)}–${fmt(ab.b)})`:''}`;
-    if(keep){const box=$('#g-player .vid');if(box){delete box.dataset.a;delete box.dataset.b;box.dataset.ab='';updAB(box)}toast(msg,'Voir',()=>{closeGal();openDetail(pid)});renderGalList();return}
-    if(g.src==='inbox')db.collection('inbox').doc(g.id).delete().catch(()=>{});
-    const fromPass=g.src!=='inbox';closeGal();toast(msg,'Voir',()=>openDetail(pid,fromPass));
+  const ab=curAB(),same=(p.videos||[]).filter(v=>v.id===g.id),full=v=>!(v.ab&&+v.ab.b>+v.ab.a);
+  if(!ab&&same.some(full)){toast(`« ${p.name} » a déjà cette vidéo entière. Place A et B pour lui ajouter un autre passage.`);return}
+  if(ab&&same.some(v=>!full(v)&&Math.abs(v.ab.a-ab.a)<0.05&&Math.abs(v.ab.b-ab.b)<0.05)){toast(`« ${p.name} » a déjà ce passage.`);return}
+  let key=null;
+  write(pid,()=>{const cur=byId.get(pid),vids=[...((cur&&cur.videos)||[])],v={id:g.id,name:g.name||'Vidéo',size:g.size||0,...vmeta(g)};if(vids.some(x=>x.id===g.id))v.k=newVk(g.id);key=exKey(v);if(ab)v.ab=ab;vids.push(v);return ref(pid).update({videos:vids,updatedAt:Date.now()})}).then(ok=>{
+    if(!ok)return;renderGalList();
+    toast(`Ajoutée à « ${p.name} »${ab?` (A–B ${fmt(ab.a)}–${fmt(ab.b)})`:''}`,'Annuler',()=>write(pid,()=>{const cur=byId.get(pid);return ref(pid).update({videos:((cur&&cur.videos)||[]).filter(x=>exKey(x)!==key),updatedAt:Date.now()})}).then(()=>renderGalList()),6000);
   });
 }
-function newFromGal(){const g=galCur;if(!g)return;const ab=curAB(),keep=g.src!=='inbox'||$('#g-keep').checked;closeGal();openEdit();if(!form)return;const v={id:g.id,name:g.name||'Vidéo',size:g.size||0,...vmeta(g)};if(ab)v.ab=ab;form.videos=[v];form.fromInbox=g.src==='inbox'&&!keep?g.id:null;renderFormVids()}
+/* Retirer la vidéo d’une passe depuis la bibliothèque : le fichier n’est jamais supprimé ici ; sans passe, il revient dans « À classer ». */
+function unassign(pid){
+  const g=galCur,p=byId.get(pid);if(!g||!p||!canWrite)return;const before=[...(p.videos||[])],mine=before.filter(x=>x.id===g.id);if(!mine.length)return;
+  const back=()=>{if(inbox.some(x=>x.id===g.id)||passes.some(q=>q.id!==pid&&(q.videos||[]).some(v=>v.id===g.id)))return Promise.resolve();const d={name:g.name||'Vidéo',size:g.size||0,createdAt:Date.now(),...vmeta(g)};return db.collection('inbox').doc(g.id).set(d).catch(fail)};
+  back().then(()=>write(pid,()=>{const cur=byId.get(pid);return ref(pid).update({videos:((cur&&cur.videos)||[]).filter(x=>x.id!==g.id),updatedAt:Date.now()})})).then(ok=>{
+    if(!ok)return;renderGalList();
+    toast(`Retirée de « ${p.name} »`,'Annuler',()=>write(pid,()=>{const cur=byId.get(pid),now=(cur&&cur.videos)||[],keys=new Set(now.map(exKey)),out=before.filter(x=>x.id===g.id||keys.has(exKey(x)));now.forEach(x=>{if(!out.some(y=>exKey(y)===exKey(x)))out.push(x)});return ref(pid).update({videos:out,updatedAt:Date.now()})}).then(()=>renderGalList()),8000);
+  });
+}
+function newFromGal(){const g=galCur;if(!g)return;const ab=curAB();closeGal();openEdit();if(!form)return;const v={id:g.id,name:g.name||'Vidéo',size:g.size||0,...vmeta(g)};if(ab)v.ab=ab;form.videos=[v];form.fromInbox=null;renderFormVids()}
 function inUse(id,exceptPid){return inbox.some(g=>g.id===id)||passes.some(p=>p.id!==exceptPid&&(p.videos||[]).some(v=>v.id===id))}
 async function delGal(){
   const g=galCur;if(!g)return;closeGal();
@@ -1067,7 +1089,7 @@ function render(){
   $('#fab').hidden=!canWrite||view!=='passes'||selMode;updSel();
   renderSum();if(form&&!$('#edit').hidden)fillDatalists();
   if(view==='passes')renderList();else if(view==='videos')renderGal();else if(view==='soiree')renderSoir();else renderStats();
-  const ib=$('#t-inb');ib.hidden=!inbox.length;ib.textContent=inbox.length;
+  const ib=$('#t-inb'),nIb=inbox.filter(g=>okId(g.id)&&!usedP(g.id)).length;ib.hidden=!nIb;ib.textContent=nIb;
   if(!$('#gal').hidden)renderGalList();
   if(!$('#detail').hidden)renderDetail();
   if(!$('#filters').hidden)renderFilters();
@@ -1197,8 +1219,7 @@ $('#gi-list').addEventListener('click',e=>{const b=e.target.closest('[data-impgo
 let hyQ=0;const hyObs=new MutationObserver(()=>{if(hyQ)return;hyQ=requestAnimationFrame(()=>{hyQ=0;hydrate();offStatus()})});hyObs.observe(document.body,{childList:true,subtree:true});hydrate();
 vcScan();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted&&navigator.storage.persisted().then(x=>{if(!x)navigator.storage.persist().catch(()=>{})}).catch(()=>{})}catch(e){}$('#g-new').onclick=newFromGal;
 $('#g-q').addEventListener('input',renderGalList);
-$('#g-vsort').value=load('wcs-vsort','type')==='place'?'place':'type';
-$('#g-vsort').addEventListener('change',e=>{store('wcs-vsort',e.target.value);renderGal()});
+;
 $('#g-sort').value=load('wcs-gsort','type')==='place'?'place':'type';
 $('#g-sort').addEventListener('change',e=>{store('wcs-gsort',e.target.value);renderGalList()});
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
@@ -1257,7 +1278,9 @@ document.addEventListener('click',e=>{
   if(d.sv){const box=t.parentElement;const v=box.id==='f-beats'&&box.dataset.val===d.sv?'':d.sv;setSeg(box.id,v);return}
   if(d.gal){openGal(d.gal);return}
   if(d.assign){assignTo(d.assign);return}
-  if(t.id==='g-delb'){$('#g-del').innerHTML=(galCur&&usedP(galCur.id)?'<p style="margin:0">Retirer cette vidéo de « À classer » ? Elle reste dans les passes qui l’utilisent.</p>':'<p style="margin:0">Supprimer définitivement cette vidéo ?</p>')+'<button class="btn danger" id="g-delok">Oui, supprimer</button><button class="btn ghost" id="g-delno">Annuler</button>';return}
+  if(d.unassign){unassign(d.unassign);return}
+  if(d.gopass){const id=d.gopass;closeGal();openDetail(id,true);return}
+  if(t.id==='g-delb'){$('#g-del').innerHTML='<p style="margin:0">Supprimer définitivement cette vidéo ?</p>'+'<button class="btn danger" id="g-delok">Oui, supprimer</button><button class="btn ghost" id="g-delno">Annuler</button>';return}
   if(t.id==='g-delok'){delGal();return}
   if(t.id==='g-delno'){if(galCur)$('#g-del').innerHTML=delBtn(galCur);return}
   if(d.canjob){cancelJob(jobs.find(x=>x.id===d.canjob));return}
