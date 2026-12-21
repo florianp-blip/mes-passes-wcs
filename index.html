@@ -179,6 +179,11 @@ button.bar{cursor:pointer}
 #so-lv{margin:10px 0}
 .ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}
 .gs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gtool{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:18px 0 -6px}.gtool label{color:var(--mute);font-size:14px}
+.gtile{position:relative}.gck{display:none}
+body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
+.gck svg{opacity:0}body.gsel .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}body.gsel .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}body.gsel .gtile.picked .gck svg{opacity:1}
+.fabsel.solo{right:calc(max(18px,env(safe-area-inset-right,0px)) + 8px)}
 .gin:empty{display:none}.gin .gprow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.gin .gprow:first-child{border-top:0}.gin .gprow .crow{flex:1;border-top:0}
 .gpx{flex:none;border:0;border-left:1px solid var(--line);background:none;color:var(--lv3);font:inherit;font-size:14px;font-weight:600;padding:0 14px;min-height:44px;cursor:pointer}
 .crow.has .ci{color:var(--lv1);font-weight:800;font-size:15px}.ghrow .gh{margin:0}.ghrow select{flex:none}
@@ -246,8 +251,9 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
+    <div class="gtool"><label for="g-vsort">Classer les vidéos</label><select id="g-vsort"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
-    <div class="ghrow"><h3 class="gh" id="g-h2">Dans tes passes</h3><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div><div id="g-all" class="ggrid"></div>
+    <h3 class="gh" id="g-h2">Dans tes passes</h3><div id="g-all" class="ggrid"></div>
   </section>
 
   <section id="v-soir" class="wrap" hidden>
@@ -365,6 +371,14 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <div class="formend"><button type="button" class="btn" id="gp-go2">Appliquer</button></div>
   </div>
 </div>
+<div id="vpl" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="vp-title">
+  <div class="shead"><button class="hbtn" id="vp-cancel">Annuler</button><span id="vp-title" class="stitle"></span><button class="hbtn acc" id="vp-go">Appliquer</button></div>
+  <div class="sbody wrap">
+    <p class="hint" style="margin-top:0">Ce lieu sert à classer tes vidéos dans l’onglet Vidéos. Il ne change pas le lieu de tes passes.</p>
+    <div class="fld"><label for="vp-place" class="flab">Lieu</label><p class="bknow" id="vp-now"></p><input id="vp-place" list="dl-place" autocomplete="off" placeholder="Cours, stage, festival…"><div class="chips plcs" id="vp-places" data-for="vp-place"></div></div>
+    <div class="formend"><button type="button" class="btn" id="vp-go2">Appliquer</button><button type="button" class="btn ghost" id="vp-clear">Retirer le lieu de ces vidéos</button></div>
+  </div>
+</div>
 <div id="toast" class="toast" hidden role="status"><span id="t-msg"></span><button id="t-act" hidden></button></div>
 
 <script>
@@ -398,7 +412,7 @@ const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}c
 
 let passes=[],inbox=[],galCur=null,byId=new Map(),db=null,assets=null,writeOK=null,canWrite=false,loaded=false,errored=false,view='passes',live=false,slow=false;
 let statusMsg='Chargement de tes passes…';
-let selMode=false;const selIds=new Set();let bk=null;
+let selMode=false,selView='passes',vpIds=null;const selIds=new Set(),vSel=new Set();let bk=null;
 const F={q:'',type:new Set(),level:new Set(),hold:new Set(),place:new Set(),beats:new Set(),video:''};
 let sort=load('wcs-sort','name');if(!['name','place','recent','level'].includes(sort))sort='name';$('#sort').value=sort;
 
@@ -809,15 +823,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hidN++;else
 /* ---------- galerie de vidéos ---------- */
 const okId=id=>/^[A-Za-z0-9_-]{8,64}$/.test(id||'');
 const tAt=x=>(isFinite(+x)&&+x>0.1?+x:0.1).toFixed(1);
-function tile(id,attr,title,sub,at){return `<button class="gtile${fresh.has(id)?' fresh':''}" ${attr}><span class="gimg" data-th="${id}" data-at="${tAt(at)}"></span><span class="gt">${esc(title)}</span>${sub?`<span class="gs">${esc(sub)}</span>`:''}</button>`}
+function tile(id,attr,title,sub,at){return `<button class="gtile${fresh.has(id)?' fresh':''}" ${attr}><span class="gck" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="gimg" data-th="${id}" data-at="${tAt(at)}"></span><span class="gt">${esc(title)}</span>${sub?`<span class="gs">${esc(sub)}</span>`:''}</button>`}
 /* Bibliothèque : chaque vidéo une seule fois, avec les passes qui l’utilisent. */
 function library(){const m=new Map();
   const add=(id,o)=>{let x=m.get(id);if(!x){x={id,name:o.name||'Vidéo',size:o.size||0,...vmeta(o),at:o.createdAt||0,passes:[],inbox:false,thAt:0};m.set(id,x)}return x};
   inbox.forEach(g=>{if(!okId(g.id))return;const x=add(g.id,g);x.inbox=true;x.at=g.createdAt||x.at});
-  passes.forEach(p=>(p.videos||[]).forEach(v=>{if(!okId(v.id))return;const x=add(v.id,v);if(!x.passes.includes(p))x.passes.push(p);if(!x.thAt&&v.ab&&v.ab.a)x.thAt=v.ab.a}));
+  passes.forEach(p=>(p.videos||[]).forEach(v=>{if(!okId(v.id))return;const x=add(v.id,v);if(!x.vplace&&v.vplace)x.vplace=v.vplace;if(!x.passes.includes(p))x.passes.push(p);if(!x.thAt&&v.ab&&v.ab.a)x.thAt=v.ab.a}));
   return [...m.values()].sort((a,b)=>((b.rec||b.at||0)-(a.rec||a.at||0))||cmpS(vlabel(a),vlabel(b)))}
 /* Lieu d’une vidéo : celui de ses passes (le plus fréquent s’il y en a plusieurs). */
-function vidPlace(x){const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
+function vidPlace(x){if(x.vplace)return x.vplace;const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
+function groupTiles(list,vt,byPlace){if(!byPlace)return list.map(vt).join('');let h='';
+  const groups=new Map();list.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
+  [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
 function libGet(id){return library().find(x=>x.id===id)||null}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
@@ -825,15 +842,13 @@ function renderGal(){
   $('#g-add').hidden=!assets||!canWrite;
   const lib=library(),todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);
   $('#g-h1').textContent=`À classer (${todo.length})`;
-  $('#g-inbox').html=todo.length?todo.map(x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')).join(''):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
+  const byPlace=$('#g-vsort').value==='place';
+  $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace)):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
   $('#g-h2').textContent=`Dans tes passes (${used.length})`;
   const vt=x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt);
-  let h='';
-  if(used.length&&$('#g-vsort').value==='place'){
-    const groups=new Map();used.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
-    [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});
-  }else h=used.map(vt).join('');
+  const h=groupTiles(used,vt,byPlace);
   $('#g-all').html=used.length?h:'<p class="hint" style="grid-column:1/-1">Aucune vidéo rangée pour l’instant.</p>';
+  markGalSel();
 }
 const fresh=new Set(),imp={items:[],run:false,pick:0,prepT:0,freshT:0};
 const IMPI={wait:'·',check:'…',save:'…',ok:'✓',dup:'!',job:'⧗',err:'×'};
@@ -944,7 +959,7 @@ async function delGal(){
   setTimeout(()=>{if(!undone&&assets&&!inUse(g.id))delAsset(g.id).catch(()=>{})},9000);
 }
 /* ---------- détection des doublons ---------- */
-const vmeta=o=>{const m={};if(o&&o.fp)m.fp=o.fp;if(o&&o.dur)m.dur=o.dur;if(o&&o.wh)m.wh=o.wh;if(o&&o.rec)m.rec=o.rec;if(o&&o.custom)m.custom=true;if(o&&o.autoName)m.autoName=o.autoName;return m};
+const vmeta=o=>{const m={};if(o&&o.fp)m.fp=o.fp;if(o&&o.dur)m.dur=o.dur;if(o&&o.wh)m.wh=o.wh;if(o&&o.rec)m.rec=o.rec;if(o&&o.custom)m.custom=true;if(o&&o.autoName)m.autoName=o.autoName;if(o&&o.vplace)m.vplace=o.vplace;return m};
 async function recDate(f){
   try{let off=0,moov=null;const n=f.size;
     for(let k=0;k<64&&off+8<=n;k++){const h=new DataView(await f.slice(off,off+16).arrayBuffer());let size=h.getUint32(0);const type=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7));if(size===1)size=Number(h.getBigUint64(8));else if(size===0)size=n-off;if(size<8)break;if(type==='moov'){if(size<=8388608)moov=new Uint8Array(await f.slice(off,off+size).arrayBuffer());break}off+=size}
@@ -1093,7 +1108,7 @@ function fillDatalists(){
 let rq=0;function renderSoon(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})}
 function render(){
   canWrite=!!db&&writeOK!==false&&live;
-  if(!canWrite||view!=='passes')selMode=false;for(const id of selIds)if(!byId.has(id))selIds.delete(id);
+  if(!canWrite||(view!=='passes'&&view!=='videos')||view!==selView){selMode=false;selIds.clear();vSel.clear()}for(const id of selIds)if(!byId.has(id))selIds.delete(id);
   $('#fab').hidden=!canWrite||view!=='passes'||selMode;updSel();
   renderSum();if(form&&!$('#edit').hidden)fillDatalists();
   if(view==='passes')renderList();else if(view==='videos')renderGal();else if(view==='soiree')renderSoir();else renderStats();
@@ -1109,7 +1124,7 @@ function render(){
 const placeKey=s=>norm(s).replace(/\s+/g,' ').trim();
 function placeSpell(list){const c=new Map();list.forEach(v=>c.set(v,(c.get(v)||0)+1));const up=v=>(v.match(/\p{Lu}/gu)||[]).length;
   return [...c].sort((a,b)=>b[1]-a[1]||(/^\p{Lu}/u.test(b[0])-/^\p{Lu}/u.test(a[0]))||up(a[0])-up(b[0])||cmpS(a[0],b[0]))[0][0]}
-function placeCanon(skip){const g=new Map();for(const p of passes){if(!p.place||(skip&&skip.has(p.id)))continue;const k=placeKey(p.place);if(!k)continue;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(p.place.replace(/\s+/g,' ').trim())}
+function placeCanon(skip){const g=new Map(),put=v=>{const k=placeKey(v);if(!k)return;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(v.replace(/\s+/g,' ').trim())};for(const p of passes){(p.videos||[]).forEach(v=>{if(v.vplace)put(v.vplace)});if(!p.place||(skip&&skip.has(p.id)))continue;put(p.place)}inbox.forEach(x=>{if(x.vplace)put(x.vplace)})
   const m=new Map();for(const [k,a] of g)m.set(k,placeSpell(a));return m}
 function canonPlace(v,skip){v=(v||'').replace(/\s+/g,' ').trim();if(!v)return '';return placeCanon(skip).get(placeKey(v))||v}
 const CHK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -1129,13 +1144,33 @@ async function mergePlaces(){
 
 /* ---------- sélection multiple : lieu, départ, temps ---------- */
 function updSel(){
-  const on=selMode&&view==='passes';$('#selbar').hidden=!on;document.body.classList.toggle('selmode',on);
-  $('#q-sel').hidden=!canWrite||!passes.length||view!=='passes'||selMode;
-  const n=selIds.size;$('#sel-n').textContent=n?pl(n,'passe sélectionnée','passes sélectionnées'):'Touche des passes';
-  $('#sel-edit').disabled=!n;
-  const vis=filtered().map(p=>p.id),all=vis.length&&vis.every(id=>selIds.has(id));$('#sel-all').textContent=all?'Aucune':'Tout';
+  const vids=view==='videos',on=selMode&&(view==='passes'||vids);$('#selbar').hidden=!on;document.body.classList.toggle('selmode',on);
+  const lib=vids?library():null;if(vids){const have=new Set(lib.map(x=>x.id));for(const id of vSel)if(!have.has(id))vSel.delete(id)}
+  const qs=$('#q-sel');qs.hidden=!canWrite||selMode||!(view==='passes'?passes.length:vids?lib.length:0);qs.classList.toggle('solo',vids);qs.setAttribute('aria-label',vids?'Sélectionner des vidéos':'Sélectionner des passes');
+  const S=vids?vSel:selIds,n=S.size;$('#sel-n').textContent=n?(vids?pl(n,'vidéo sélectionnée','vidéos sélectionnées'):pl(n,'passe sélectionnée','passes sélectionnées')):(vids?'Touche des vidéos':'Touche des passes');
+  $('#sel-edit').disabled=!n;$('#sel-edit').textContent=vids?'Lieu':'Modifier';
+  const vis=vids?lib.map(x=>x.id):filtered().map(p=>p.id),all=vis.length&&vis.every(id=>S.has(id));$('#sel-all').textContent=all?'Aucune':'Tout';
 }
-function setSelMode(on){selMode=on;if(!on)selIds.clear();renderList();updSel();$('#fab').hidden=!canWrite||view!=='passes'||selMode}
+function markGalSel(){const on=selMode&&view==='videos';document.body.classList.toggle('gsel',on);document.querySelectorAll('#v-gal .gtile[data-gal]').forEach(t=>{const p=on&&vSel.has(t.dataset.gal);t.classList.toggle('picked',p);t.setAttribute('aria-pressed',on?String(p):'false')})}
+function setSelMode(on){selMode=on;selView=view;if(!on){selIds.clear();vSel.clear()}if(view==='videos')markGalSel();else renderList();updSel();$('#fab').hidden=!canWrite||view!=='passes'||selMode}
+/* Lieu des vidéos (onglet Vidéos) : rangé avec la vidéo dans « À classer » et dans chaque passe qui l’utilise. */
+function openVPlace(){if(!canWrite||!vSel.size)return;fillDatalists();const lib=library().filter(x=>vSel.has(x.id));vpIds=lib.map(x=>x.id);
+  $('#vp-title').textContent=`Lieu de ${pl(lib.length,'vidéo')}`;$('#vp-place').value='';
+  $('#vp-now').textContent=nowLine(lib.map(x=>({place:vidPlace(x)})),'place',v=>v);
+  placeChips('vp-places');$('#vpl').hidden=false;$('#vpl').scrollTop=0;lock()}
+function closeVPlace(){$('#vpl').hidden=true;vpIds=null;lock()}
+async function setVidPlace(ids,val){const S=new Set(ids),fix=v=>{const o={...v};if(val)o.vplace=val;else delete o.vplace;return o};
+  for(const g of [...inbox])if(S.has(g.id)){try{await db.collection('inbox').doc(g.id).update({vplace:val||''})}catch(e){fail(e)}}
+  for(const p of [...passes])if((p.videos||[]).some(v=>S.has(v.id)))await write(p.id,()=>{const cur=byId.get(p.id);return ref(p.id).update({videos:((cur&&cur.videos)||[]).map(v=>S.has(v.id)?fix(v):v),updatedAt:Date.now()})})}
+async function applyVPlace(clear){
+  if(!vpIds)return;const val=clear?'':canonPlace($('#vp-place').value);if(!clear&&!val){toast('Choisis ou tape un lieu.');return}
+  const ids=vpIds,prev=new Map(library().filter(x=>ids.includes(x.id)).map(x=>[x.id,x.vplace||'']));
+  const btns=[$('#vp-go'),$('#vp-go2'),$('#vp-clear')];btns.forEach(b=>b.disabled=true);
+  try{await setVidPlace(ids,val)}finally{btns.forEach(b=>b.disabled=false)}
+  closeVPlace();setSelMode(false);renderGal();
+  const n=ids.length;
+  toast(clear?`Lieu retiré de ${pl(n,'vidéo')}`:`${pl(n,'vidéo')} classée${n>1?'s':''} à « ${val} »`,'Annuler',async()=>{const by=new Map();prev.forEach((v,id)=>{if(!by.has(v))by.set(v,[]);by.get(v).push(id)});for(const [v,l] of by)await setVidPlace(l,v);renderGal();toast('Modification annulée')},8000);
+}
 function nowLine(ps,k,lab){const c=new Map();ps.forEach(p=>{const v=p[k]||'';c.set(v,(c.get(v)||0)+1)});const e=[...c].sort((a,b)=>b[1]-a[1]);
   if(e.length===1)return `Actuellement : ${e[0][0]?lab(e[0][0]):'non précisé'}${ps.length>1?' pour toutes':''}`;
   return 'Actuellement : '+e.slice(0,3).map(([v,n])=>`${v?lab(v):'non précisé'} (${n})`).join(', ')+(e.length>3?`, et ${e.length-3} autre${e.length>4?'s':''}`:'')}
@@ -1169,8 +1204,10 @@ async function applyBulk(){
   toast(`${pl(ok,'passe modifiée','passes modifiées')} (${what})`,'Annuler',()=>run(ids,id=>prev.get(id)).then(n=>n&&toast('Modifications annulées')),8000);
 }
 $('#q-sel').onclick=()=>setSelMode(true);$('#sel-x').onclick=()=>setSelMode(false);
-$('#sel-edit').onclick=openBulk;
-$('#sel-all').onclick=()=>{const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
+$('#sel-edit').onclick=()=>view==='videos'?openVPlace():openBulk();
+$('#vp-cancel').onclick=closeVPlace;$('#vp-go').onclick=()=>applyVPlace(false);$('#vp-go2').onclick=()=>applyVPlace(false);$('#vp-clear').onclick=()=>applyVPlace(true);
+document.getElementById('vp-place').addEventListener('input',()=>markPlaces('vp-places'));
+$('#sel-all').onclick=()=>{if(view==='videos'){const vis=library().map(x=>x.id);if(vis.length&&vis.every(id=>vSel.has(id)))vSel.clear();else vis.forEach(id=>vSel.add(id));markGalSel();updSel();return}const vis=filtered().map(p=>p.id);if(vis.length&&vis.every(id=>selIds.has(id)))vis.forEach(id=>selIds.delete(id));else vis.forEach(id=>selIds.add(id));renderList();updSel()};
 $('#gp-cancel').onclick=closeBulk;$('#gp-go').onclick=applyBulk;$('#gp-go2').onclick=applyBulk;
 $('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('#gp-holdxw').hidden=!n;if(n)$('#gp-holdx').focus()});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
@@ -1178,7 +1215,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(d.bb!==undefined){bkBeats(d.bb);return}
   if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id)}});
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace()});
 
 /* ---------- événements ---------- */
 let lq=0;$('#q').addEventListener('input',e=>{F.q=e.target.value;if(!lq)lq=requestAnimationFrame(()=>{lq=0;renderList()})});
@@ -1286,7 +1323,7 @@ document.addEventListener('click',e=>{
   if(d.delok){delPass(d.delok);return}
   if(d.delno!==undefined){renderDetail();return}
   if(d.sv){const box=t.parentElement;const v=box.id==='f-beats'&&box.dataset.val===d.sv?'':d.sv;setSeg(box.id,v);return}
-  if(d.gal){openGal(d.gal);return}
+  if(d.gal){if(selMode&&view==='videos'){vSel.has(d.gal)?vSel.delete(d.gal):vSel.add(d.gal);markGalSel();updSel();return}openGal(d.gal);return}
   if(d.assign){assignTo(d.assign);return}
   if(d.unassign){unassign(d.unassign);return}
   if(d.gopass){const id=d.gopass;closeGal();openDetail(id,true);return}
