@@ -1,5 +1,5 @@
 /* Mes passes WCS — service worker : l'appli s'ouvre sans réseau, et les vidéos sont lues depuis le téléphone. */
-const VERSION = 'v25';
+const VERSION = 'v26';
 const SHELL = 'wcs-shell-' + VERSION;
 const VIDEOS = 'wcs-videos-v1';
 const FILES = ['./', 'index.html', 'store.js', 'zip.js', 'backup.js', 'manifest.webmanifest',

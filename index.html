@@ -187,6 +187,7 @@ body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:
 .fabsel.solo{right:calc(max(18px,env(safe-area-inset-right,0px)) + 8px)}
 #vk-grid .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
 #vk-grid .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}#vk-grid .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}#vk-grid .gtile.picked .gck svg{opacity:1}
+#g-placeok{width:auto;padding:0 14px;font-size:15px;font-weight:700;color:var(--ink)}
 .vkh{grid-column:1/-1;margin:14px 0 -2px}
 .gin:empty{display:none}.gin .gprow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.gin .gprow:first-child{border-top:0}.gin .gprow .crow{flex:1;border-top:0}
 .gpx{flex:none;border:0;border-left:1px solid var(--line);background:none;color:var(--lv3);font:inherit;font-size:14px;font-weight:600;padding:0 14px;min-height:44px;cursor:pointer}
@@ -325,6 +326,10 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 <div id="gal" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="g-title">
   <div class="shead"><button class="hbtn" id="g-back">‹ Retour</button><span id="g-title" class="stitle"></span><span style="width:60px"></span></div>
   <div class="sbody wrap"><div id="g-player"></div>
+    <h3 class="dh">Lieu de la vidéo</h3>
+    <p class="bknow" id="g-placenow"></p>
+    <div class="lrow"><input id="g-place" list="dl-place" autocomplete="off" placeholder="Cours, stage, festival…" aria-label="Lieu de la vidéo" enterkeyhint="done"><button type="button" id="g-placeok" aria-label="Enregistrer le lieu">OK</button></div>
+    <div class="chips plcs" id="g-places" data-for="g-place"></div>
     <h3 class="dh" id="g-inh"></h3>
     <div id="g-in" class="list compact gin"></div>
     <h3 class="dh">L’ajouter à d’autres passes</h3>
@@ -967,10 +972,23 @@ function renderGalIn(){
   $('#g-in').innerHTML=ps.map(p=>{const l=lvOf(p.level),ex=(p.videos||[]).filter(v=>v.id===id).map(exLabel).join(' · ');return `<div class="gprow"><button class="crow" data-gopass="${esc(p.id)}"><span class="cdot" style="background:${l.c}"></span><span class="cb"><span class="cn">${esc(p.name)}</span><span class="cm">${esc(ex)}</span></span></button>${canWrite?`<button class="gpx" data-unassign="${esc(p.id)}" aria-label="Retirer de « ${esc(p.name)} »">Retirer</button>`:''}</div>`}).join('');
   if(!$('#g-del').querySelector('#g-delok'))$('#g-del').innerHTML=canWrite?delBtn(galCur):'';
 }
+function renderGalPlace(){
+  if(!galCur)return;const x=libGet(galCur.id);if(!x)return;const own=x.vplace||'',from=own?'':vidPlace(x);
+  $('#g-placenow').textContent=own?'Lieu choisi pour cette vidéo. Touche-le à nouveau pour le retirer.':from?`Sans lieu choisi, elle est classée d’après ses passes : ${from}.`:'Aucun lieu pour l’instant.';
+  const inp=$('#g-place');if(document.activeElement!==inp)inp.value=own;$('#g-place').disabled=$('#g-placeok').disabled=!canWrite;
+  placeChips('g-places');
+}
+async function saveGalPlace(){
+  if(!galCur||!canWrite)return;const id=galCur.id,x=libGet(id),prev=(x&&x.vplace)||'',val=canonPlace($('#g-place').value);
+  if(val===prev){renderGalPlace();return}
+  await setVidPlace([id],val);if(galCur&&galCur.id===id){if(val)galCur.vplace=val;else delete galCur.vplace}
+  $('#g-place').value=val;renderGalPlace();renderGal();
+  toast(val?`Lieu de la vidéo : ${val}`:'Lieu de la vidéo retiré','Annuler',async()=>{await setVidPlace([id],prev);if(galCur&&galCur.id===id){if(prev)galCur.vplace=prev;else delete galCur.vplace;$('#g-place').value=prev;renderGalPlace()}renderGal()},6000);
+}
 function renderGalList(){
   if(!galCur)return;
   if(!inbox.some(x=>x.id===galCur.id)&&!usedP(galCur.id)){closeGal();return}
-  renderGalIn();
+  renderGalIn();renderGalPlace();
   const words=norm($('#g-q').value).split(/\s+/).filter(Boolean);
   const gk=$('#g-sort').value==='place'?'place':'type';
   const list=[...passes].filter(p=>words.every(w=>norm([p.name,p.type,p.place].join(' ')).includes(w))).sort((a,b)=>byKey(gk,a,b));
@@ -1263,7 +1281,7 @@ $('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
   if(d.pick){selIds.has(d.pick)?selIds.delete(d.pick):selIds.add(d.pick);renderList();updSel();return}
   if(d.bb!==undefined){bkBeats(d.bb);return}
-  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id)}});
+  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace();if(e.key==='Escape'&&!$('#vpick').hidden)closePick()});
 
@@ -1290,7 +1308,8 @@ $('#f-file').addEventListener('change',e=>{imp.fpick=0;const files=[...e.target.
 $('#f-addvid').addEventListener('click',()=>openPick({mode:'form'}));
 $('#vk-imp').addEventListener('click',prepPick);
 $('#vk-file').addEventListener('change',e=>{imp.fpick=0;const files=[...e.target.files];e.target.value='';const ctx=vkCtx;closePick();if(!files.length)return;if(ctx&&ctx.mode==='pass'){openEdit(ctx.pid);if(!form)return}upload(files)});
-$('#vk-cancel').onclick=closePick;$('#vk-go').onclick=addPicked;$('#vk-go2').onclick=addPicked;
+$('#vk-cancel').onclick=closePick;
+$('#g-place').addEventListener('input',()=>markPlaces('g-places'));$('#g-place').addEventListener('change',saveGalPlace);$('#g-place').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});$('#g-placeok').onclick=()=>$('#g-place').blur();$('#vk-go').onclick=addPicked;$('#vk-go2').onclick=addPicked;
 $('#job-go').onclick=()=>{primeAwake();runJobs(true)};
 $('#job-x').onclick=()=>{const j=jobs.find(x=>x.status==='running'||x.status==='upload')||jobs[0];if(j)cancelJob(j)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&jobs.some(j=>j.status==='blocked'))setTimeout(()=>runJobs(true),400)});
