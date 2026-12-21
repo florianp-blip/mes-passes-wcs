@@ -87,6 +87,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .notes{white-space:pre-wrap;line-height:1.6;margin:0}
 .ytbox{position:relative;aspect-ratio:16/9;background:#000}.yt.short .ytbox{aspect-ratio:9/16;max-height:72vh;margin-inline:auto}.ytbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ytoff{position:absolute;inset:0;margin:0;display:grid;place-items:center;padding:16px;text-align:center;color:#fff;font-size:14px}
+.addv{margin:4px 0 6px}
 .ytopen{flex:none;color:var(--acc);font-size:13px;font-weight:700;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
 .vid{margin:0 0 14px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
 .vframe{position:relative;overflow:hidden;margin:0 auto;background:#000}
@@ -468,6 +469,7 @@ function vidsHTML(p){
   const ls=linksOf(p),yt=ls.filter(u=>ytInfo(u)),other=ls.filter(u=>!ytInfo(u));
   h+=yt.map(u=>ytHTML(u)).join('');
   h+=other.map(u=>`<a class="extlink" href="${esc(u)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(u)}</a>`).join(other.length>1?'<br>':'');
+  if(canWrite&&assets)h+=`<button class="btn ghost sm addv" data-addvid="${esc(p.id)}">＋ ${(p.videos||[]).length?'Ajouter une autre vidéo':'Ajouter une vidéo'}</button>`;
   return h;
 }
 const fmt=t=>{const d=Math.round(Math.max(0,+t||0)*10),m=Math.floor(d/600),s=((d%600)/10).toFixed(1);return m+':'+(+s<10?'0':'')+s.replace('.',',')};
@@ -604,7 +606,7 @@ function openEdit(id){
 }
 function hideEdit(){$('#edit').hidden=true;lock()}
 function cancelEdit(){if(form){cancelJobs(form.id);const add=form.added;form=null;add.forEach(id=>assets&&delAsset(id).catch(()=>{}))}hideEdit()}
-function renderFormVids(){if(!form)return;$('#f-vids').innerHTML=form.videos.map((v,i)=>`<div class="fv"><span>${PLAY} ${esc(vlabel(v,$('#f-place').value.trim()))} <small class="mute">${v.size?mb(v.size):''}</small></span><button type="button" data-rmvid="${i}">Retirer</button></div>`).join('')+jobs.filter(j=>j.passId===form.id).map(j=>`<div class="fv"><span>${PLAY} ${esc(j.file.name)} <small class="mute" id="jl-${j.id}">${jobLabel(j)}</small></span><button type="button" data-canjob="${j.id}">Annuler</button></div>`).join('')}
+function renderFormVids(){if(!form)return;{const t=$('#f-addvid').lastChild;if(t&&t.nodeType===3)t.textContent=form.videos.length?'＋ Ajouter une autre vidéo':'Ajouter une vidéo'}$('#f-vids').innerHTML=form.videos.map((v,i)=>`<div class="fv"><span>${PLAY} ${esc(vlabel(v,$('#f-place').value.trim()))} <small class="mute">${v.size?mb(v.size):''}</small></span><button type="button" data-rmvid="${i}">Retirer</button></div>`).join('')+jobs.filter(j=>j.passId===form.id).map(j=>`<div class="fv"><span>${PLAY} ${esc(j.file.name)} <small class="mute" id="jl-${j.id}">${jobLabel(j)}</small></span><button type="button" data-canjob="${j.id}">Annuler</button></div>`).join('')}
 function renderPick(){
   if(!form)return;
   const sel=[...form.combos].filter(id=>byId.has(id));
@@ -1251,6 +1253,7 @@ document.addEventListener('click',e=>{
   if(t.id==='g-delok'){delGal();return}
   if(t.id==='g-delno'){if(galCur)$('#g-del').innerHTML=delBtn(galCur);return}
   if(d.canjob){cancelJob(jobs.find(x=>x.id===d.canjob));return}
+  if(d.addvid){openEdit(d.addvid);if(form){$('#f-vids').closest('fieldset').scrollIntoView({block:'center'});$('#f-addvid').click()}return}
   if(d.rmlink!==undefined){const rows=$('#f-links').querySelectorAll('.lrow');if(rows.length>1)t.closest('.lrow').remove();else rows[0].querySelector('input').value='';return}
   if(t.id==='f-addlink'){$('#f-links').insertAdjacentHTML('beforeend',lrowHTML(''));const ins=$('#f-links').querySelectorAll('.f-lnk');ins[ins.length-1].focus();return}
   if(d.rmvid&&form){const v=form.videos.splice(+d.rmvid,1)[0];if(v&&v.id===form.fromInbox){form.fromInbox=null}else if(v){if(form.added.includes(v.id)){assets&&delAsset(v.id).catch(()=>{});form.added=form.added.filter(x=>x!==v.id)}else form.removed.push(v.id)}renderFormVids();return}
