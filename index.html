@@ -371,7 +371,7 @@ const LV=[
   {k:'travailler',l:'À travailler',s:'À travailler',c:'var(--lv3)'}];
 const lvOf=k=>LV.find(l=>l.k===k)||LV[2];
 const PRIO={travailler:0,plus_souvent:1,reguliere:2};
-const HOLDS=['Ouverte (main G – main D)','Croisée / handshake (D – D)','Croisée (G – G)','Deux mains','Deux mains croisées, gauche au-dessus','Deux mains croisées, droite au-dessus','Position fermée','Sans prise'];
+const HOLDS=['Ouverte (main G – main D)','Main droite – main gauche (D – G)','Croisée / handshake (D – D)','Croisée (G – G)','Deux mains','Deux mains croisées, gauche au-dessus','Deux mains croisées, droite au-dessus','Position fermée','Sans prise'];
 const TYPES=['Sugar push','Left side pass','Right side pass','Underarm turn','Tuck turn','Whip','Throw out','Starter step','Spin','Styling'];
 const BEATS=[['6','6 temps'],['8','8 temps'],['10','10 temps'],['12','12 temps'],['autre','Autre']];
 const beatsLabel=b=>(BEATS.find(x=>x[0]===b)||[,'Non précisé'])[1];
