@@ -185,6 +185,9 @@ button.bar{cursor:pointer}
 body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
 .gck svg{opacity:0}body.gsel .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}body.gsel .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}body.gsel .gtile.picked .gck svg{opacity:1}
 .fabsel.solo{right:calc(max(18px,env(safe-area-inset-right,0px)) + 8px)}
+#vk-grid .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
+#vk-grid .gtile.picked{outline:3px solid var(--acc);outline-offset:-1px}#vk-grid .gtile.picked .gck{background:var(--acc);border-color:var(--acc)}#vk-grid .gtile.picked .gck svg{opacity:1}
+.vkh{grid-column:1/-1;margin:14px 0 -2px}
 .gin:empty{display:none}.gin .gprow{display:flex;align-items:stretch;border-top:1px solid var(--line)}.gin .gprow:first-child{border-top:0}.gin .gprow .crow{flex:1;border-top:0}
 .gpx{flex:none;border:0;border-left:1px solid var(--line);background:none;color:var(--lv3);font:inherit;font-size:14px;font-weight:600;padding:0 14px;min-height:44px;cursor:pointer}
 .crow.has .ci{color:var(--lv1);font-weight:800;font-size:15px}.ghrow .gh{margin:0}.ghrow select{flex:none}
@@ -305,7 +308,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <fieldset class="fld"><legend>Vidéos</legend>
       <div id="f-vids"></div>
       <p id="f-up" class="upmsg" hidden></p>
-      <label class="btn ghost" id="f-addvid"><input type="file" id="f-file" class="vh-in" accept="video/*" multiple>Ajouter une vidéo</label>
+      <button type="button" class="btn ghost" id="f-addvid">Ajouter une vidéo</button><input type="file" id="f-file" class="vh-in" accept="video/*" multiple tabindex="-1" aria-hidden="true">
       <p class="hint" id="f-vidhint">Depuis ta pellicule ou en filmant. Au-delà de 100 Mo, l’appli la compresse en arrière-plan : tu peux enregistrer et continuer à utiliser l’appli, tant qu’elle reste ouverte. Une vidéo de Google Photos doit d’abord être enregistrée sur ton iPhone ; sinon, colle son lien de partage ci-dessous.</p>
       <div class="fld" style="margin:10px 0 0"><span class="flab">Ou des liens (Google Photos, YouTube…)</span><div id="f-links" class="lnks"></div><button type="button" class="linkbtn" id="f-addlink">＋ Ajouter un autre lien</button></div>
     </fieldset>
@@ -370,6 +373,15 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <label class="fld" id="gp-holdxw" hidden><span>Autre position de départ</span><input id="gp-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
     <fieldset class="fld"><legend>Nombre de temps</legend><p class="bknow" id="gp-beatsnow"></p><div class="seg" id="gp-beats"></div></fieldset>
     <div class="formend"><button type="button" class="btn" id="gp-go2">Appliquer</button></div>
+  </div>
+</div>
+<div id="vpick" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="vk-title">
+  <div class="shead"><button class="hbtn" id="vk-cancel">Annuler</button><span id="vk-title" class="stitle"></span><button class="hbtn acc" id="vk-go" disabled>Ajouter</button></div>
+  <div class="sbody wrap">
+    <label class="btn ghost wide" id="vk-imp"><input type="file" id="vk-file" class="vh-in" accept="video/*" multiple>＋ Importer depuis l’iPhone</label>
+    <p class="hint">Ou choisis parmi tes vidéos déjà importées : touche-en autant que tu veux, puis « Ajouter ». Tu placeras ensuite un A–B sur chacune si besoin.</p>
+    <div id="vk-grid" class="ggrid"></div>
+    <div class="formend"><button type="button" class="btn" id="vk-go2" disabled>Ajouter</button></div>
   </div>
 </div>
 <div id="vpl" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="vp-title">
@@ -838,6 +850,38 @@ function galVisible(lib){return lib.filter(x=>gShow==='all'||(gShow==='none'?!x.
 function groupTiles(list,vt,byPlace,tag){if(!byPlace)return list.map(vt).join('');let h='';
   const groups=new Map();list.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
   [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}${tag?` <em class="gtag">${tag}</em>`:''}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
+/* Choisir des vidéos déjà importées pour une passe (fiche ou formulaire). */
+let vkCtx=null;const vkSel=new Set();
+function prepPick(){imp.fpick=Date.now();primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})}
+function openPick(ctx){
+  if(!library().length){if(ctx.mode==='pass'){openEdit(ctx.pid);if(!form)return}prepPick();$('#f-file').click();return}
+  vkCtx=ctx;vkSel.clear();const p=ctx.mode==='pass'?byId.get(ctx.pid):null,nm=p?p.name:(form&&$('#f-name').value.trim());
+  $('#vk-title').textContent=nm?`Vidéos pour « ${nm} »`:'Ajouter des vidéos';
+  renderVPick();$('#vpick').hidden=false;$('#vpick').scrollTop=0;lock();
+}
+function closePick(){$('#vpick').hidden=true;vkCtx=null;vkSel.clear();lock()}
+function renderVPick(){
+  if(!vkCtx)return;const lib=library(),pid=vkCtx.mode==='pass'?vkCtx.pid:null;
+  const inThis=x=>pid?x.passes.some(p=>p.id===pid):!!(form&&form.videos.some(v=>v.id===x.id));
+  const byPlace=$('#g-vsort').value==='place';
+  const vt=x=>tile(x.id,`data-vpick="${x.id}"`,vlabel(x),inThis(x)?'Déjà dans cette passe':x.passes.length?(x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name):(x.at?new Date(x.at).toLocaleDateString('fr-FR'):''),x.thAt);
+  const todo=lib.filter(x=>!x.passes.length),used=lib.filter(x=>x.passes.length);let h='';
+  if(todo.length)h+=`<h3 class="gh vkh">À classer (${todo.length})</h3>`+groupTiles(todo,vt,byPlace&&todo.some(x=>x.vplace),'à classer');
+  if(used.length)h+=`<h3 class="gh vkh">Déjà dans des passes (${used.length})</h3>`+groupTiles(used,vt,byPlace);
+  $('#vk-grid').html=h;markVPick();
+}
+function markVPick(){document.querySelectorAll('#vk-grid .gtile[data-vpick]').forEach(t=>{const p=vkSel.has(t.dataset.vpick);t.classList.toggle('picked',p);t.setAttribute('aria-pressed',String(p))});
+  const n=vkSel.size;[$('#vk-go'),$('#vk-go2')].forEach(b=>{b.disabled=!n;b.textContent=n?`Ajouter (${n})`:'Ajouter'})}
+function addPicked(){
+  const ids=[...vkSel],ctx=vkCtx;if(!ids.length||!ctx)return;const lib=new Map(library().map(x=>[x.id,x]));
+  const mk=(x,list)=>{const v={id:x.id,name:x.name||'Vidéo',size:x.size||0,...vmeta(x)};if(list.some(y=>y.id===x.id))v.k=newVk(x.id);return v};
+  if(ctx.mode==='form'){if(!form)return;ids.forEach(id=>{const x=lib.get(id);if(x)form.videos.push(mk(x,form.videos))});renderFormVids();closePick();toast(`${pl(ids.length,'vidéo ajoutée','vidéos ajoutées')} : touche Enregistrer pour garder la passe.`);return}
+  const pid=ctx.pid,p=byId.get(pid);if(!p||!canWrite)return;const keys=[];
+  write(pid,()=>{const cur=byId.get(pid),vids=[...((cur&&cur.videos)||[])];keys.length=0;ids.forEach(id=>{const x=lib.get(id);if(!x)return;const v=mk(x,vids);keys.push(exKey(v));vids.push(v)});return ref(pid).update({videos:vids,updatedAt:Date.now()})}).then(ok=>{
+    if(!ok)return;closePick();
+    toast(`${pl(keys.length,'vidéo ajoutée','vidéos ajoutées')} à « ${p.name} »`,'Annuler',()=>write(pid,()=>{const cur=byId.get(pid);return ref(pid).update({videos:((cur&&cur.videos)||[]).filter(x=>!keys.includes(exKey(x))),updatedAt:Date.now()})}),8000);
+  });
+}
 function libGet(id){return library().find(x=>x.id===id)||null}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
@@ -1119,6 +1163,7 @@ function render(){
   if(view==='passes')renderList();else if(view==='videos')renderGal();else if(view==='soiree')renderSoir();else renderStats();
   const ib=$('#t-inb'),nIb=inbox.filter(g=>okId(g.id)&&!usedP(g.id)).length;ib.hidden=!nIb;ib.textContent=nIb;
   if(!$('#gal').hidden)renderGalList();
+  if(!$('#vpick').hidden)renderVPick();
   if(!$('#detail').hidden)renderDetail();
   if(!$('#filters').hidden)renderFilters();
   if(form&&!$('#edit').hidden)renderPick();
@@ -1220,7 +1265,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(d.bb!==undefined){bkBeats(d.bb);return}
   if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id)}});
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace();if(e.key==='Escape'&&!$('#vpick').hidden)closePick()});
 
 /* ---------- événements ---------- */
 let lq=0;$('#q').addEventListener('input',e=>{F.q=e.target.value;if(!lq)lq=requestAnimationFrame(()=>{lq=0;renderList()})});
@@ -1242,7 +1287,10 @@ $('#e-cancel').onclick=cancelEdit;
 $('#e-save').onclick=()=>saveForm();$('#e-save2').onclick=()=>saveForm();$('#e-again').onclick=()=>saveForm(true);
 $('#eform').addEventListener('submit',e=>e.preventDefault());
 $('#f-file').addEventListener('change',e=>{imp.fpick=0;const files=[...e.target.files];e.target.value='';upload(files)});
-$('#f-addvid').addEventListener('click',()=>{imp.fpick=Date.now();primeAwake();initSh();if(sh&&sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{})});
+$('#f-addvid').addEventListener('click',()=>openPick({mode:'form'}));
+$('#vk-imp').addEventListener('click',prepPick);
+$('#vk-file').addEventListener('change',e=>{imp.fpick=0;const files=[...e.target.files];e.target.value='';const ctx=vkCtx;closePick();if(!files.length)return;if(ctx&&ctx.mode==='pass'){openEdit(ctx.pid);if(!form)return}upload(files)});
+$('#vk-cancel').onclick=closePick;$('#vk-go').onclick=addPicked;$('#vk-go2').onclick=addPicked;
 $('#job-go').onclick=()=>{primeAwake();runJobs(true)};
 $('#job-x').onclick=()=>{const j=jobs.find(x=>x.status==='running'||x.status==='upload')||jobs[0];if(j)cancelJob(j)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&jobs.some(j=>j.status==='blocked'))setTimeout(()=>runJobs(true),400)});
@@ -1337,7 +1385,8 @@ document.addEventListener('click',e=>{
   if(t.id==='g-delok'){delGal();return}
   if(t.id==='g-delno'){if(galCur)$('#g-del').innerHTML=delBtn(galCur);return}
   if(d.canjob){cancelJob(jobs.find(x=>x.id===d.canjob));return}
-  if(d.addvid){openEdit(d.addvid);if(form){$('#f-vids').closest('fieldset').scrollIntoView({block:'center'});$('#f-addvid').click()}return}
+  if(d.addvid){openPick({mode:'pass',pid:d.addvid});return}
+  if(d.vpick){vkSel.has(d.vpick)?vkSel.delete(d.vpick):vkSel.add(d.vpick);markVPick();return}
   if(d.rmlink!==undefined){const rows=$('#f-links').querySelectorAll('.lrow');if(rows.length>1)t.closest('.lrow').remove();else rows[0].querySelector('input').value='';return}
   if(t.id==='f-addlink'){$('#f-links').insertAdjacentHTML('beforeend',lrowHTML(''));const ins=$('#f-links').querySelectorAll('.f-lnk');ins[ins.length-1].focus();return}
   if(d.rmvid&&form){const v=form.videos.splice(+d.rmvid,1)[0];if(v&&form.videos.some(x=>x.id===v.id)){}else if(v&&v.id===form.fromInbox){form.fromInbox=null}else if(v){if(form.added.includes(v.id)){assets&&delAsset(v.id).catch(()=>{});form.added=form.added.filter(x=>x!==v.id)}else form.removed.push(v.id)}renderFormVids();return}
