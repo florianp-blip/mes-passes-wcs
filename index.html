@@ -179,6 +179,7 @@ button.bar{cursor:pointer}
 #so-lv{margin:10px 0}
 .ghrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:22px 0 4px}
 .gs{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gtag{font-style:normal;font-weight:600;font-size:13px;color:var(--acc);margin-left:4px}
 .gtool{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 -6px}.gshow{flex:1 1 auto;flex-wrap:nowrap;gap:6px}.gshow button{flex:0 1 auto;min-height:40px;padding:0 10px;font-size:14px;white-space:nowrap}.gshow small{opacity:.65;margin-left:3px}.gtool select{margin-left:auto}
 .gtile{position:relative}.gck{display:none}
 body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:10px;z-index:2;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;pointer-events:none}
@@ -834,9 +835,9 @@ function library(){const m=new Map();
 function vidPlace(x){if(x.vplace)return x.vplace;const c=new Map();x.passes.forEach(p=>{const v=(p.place||'').trim();if(v)c.set(v,(c.get(v)||0)+1)});return [...c].sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]))[0]?.[0]||''}
 let gShow=load('wcs-vshow','all');if(!['all','none','some'].includes(gShow))gShow='all';
 function galVisible(lib){return lib.filter(x=>gShow==='all'||(gShow==='none'?!x.passes.length:!!x.passes.length))}
-function groupTiles(list,vt,byPlace){if(!byPlace)return list.map(vt).join('');let h='';
+function groupTiles(list,vt,byPlace,tag){if(!byPlace)return list.map(vt).join('');let h='';
   const groups=new Map();list.forEach(x=>{const pl0=vidPlace(x),k=norm(pl0).replace(/\s+/g,' ').trim();let g=groups.get(k);if(!g)groups.set(k,g={name:pl0,list:[]});g.list.push(x)});
-  [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
+  [...groups.entries()].sort((a,b)=>(!a[0])-(!b[0])||cmpS(a[1].name,b[1].name)).forEach(([k,g])=>{h+=`<h4 class="ggh"><span>${esc(g.name||'Lieu non précisé')}${tag?` <em class="gtag">${tag}</em>`:''}</span><span>${g.list.length}</span></h4>`+g.list.map(vt).join('')});return h}
 function libGet(id){return library().find(x=>x.id===id)||null}
 function renderGal(){
   const pend=jobs.filter(j=>!j.passId).length;
@@ -847,7 +848,7 @@ function renderGal(){
   const byPlace=$('#g-vsort').value==='place';
   document.querySelectorAll('#g-show [data-gshow]').forEach(b=>{const k=b.dataset.gshow,on=k===gShow,n=k==='all'?lib.length:k==='none'?todo.length:used.length;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.innerHTML=`${k==='all'?'Toutes':k==='none'?'Sans passe':'Avec passe'}<small>${n}</small>`});
   $('#g-h1').hidden=$('#g-inbox').hidden=gShow==='some';$('#g-h2').hidden=$('#g-all').hidden=gShow==='none';
-  $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace)):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
+  $('#g-inbox').html=todo.length?groupTiles(todo,x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.vplace?'':(x.at?new Date(x.at).toLocaleDateString('fr-FR'):'')),byPlace&&todo.some(x=>x.vplace),'à classer'):`<p class="hint" style="grid-column:1/-1">${loaded?'Aucune vidéo à classer. Importe-en avec le bouton ci-dessus.':esc(statusMsg)}</p>`;
   $('#g-h2').textContent=`Dans tes passes (${used.length})`;
   const vt=x=>tile(x.id,`data-gal="${x.id}"`,vlabel(x),x.passes.length>1?`${pl(x.passes.length,'passe')} : ${x.passes.map(p=>p.name).join(', ')}`:x.passes[0].name,x.thAt);
   const h=groupTiles(used,vt,byPlace);
