@@ -1,6 +1,6 @@
 # Mes passes WCS
 
-Répertoire personnel de passes de West Coast Swing : fiches, vidéos (points A–B, repères, recadrage), sélection pour une soirée et statistiques.
+Répertoire personnel de passes de West Coast Swing : fiches, vidéos (points A–B, repères, recadrage, export d’un passage A–B avec sa fiche), sélection pour une soirée et statistiques.
 
 L’appli fonctionne entièrement sur le téléphone, sans connexion. Les passes sont stockées dans le navigateur (IndexedDB) et les vidéos dans son cache. Rien n’est envoyé sur un serveur. Ce dépôt ne contient que le code de l’appli, aucune donnée.
 

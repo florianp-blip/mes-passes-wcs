@@ -9,7 +9,7 @@
   const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { } } };
 
   // Travaux qu'un rechargement interromprait : compression ou enregistrement de vidéos, import, sauvegarde.
-  const busy = () => document.body.classList.contains('hasjobs') || (!$('#g-imp').hidden && $('#gi-x').hidden) || !$('#bk-prog').hidden || !$('#bk-iprog').hidden;
+  const busy = () => document.body.classList.contains('hasjobs') || !$('#xp').hidden || (!$('#g-imp').hidden && $('#gi-x').hidden) || !$('#bk-prog').hidden || !$('#bk-iprog').hidden;
   const sheetOpen = () => !!document.querySelector('.sheet:not([hidden])');
   const say = (t, bad) => { const m = $('#maj-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('bad', !!bad); };
   function banner(t, act, ms) { clearTimeout(hideT); $('#maj-t').textContent = t; $('#maj-go').hidden = !act; $('#maj').hidden = false; if (ms) hideT = setTimeout(() => { $('#maj').hidden = true; }, ms); }
