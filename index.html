@@ -808,7 +808,7 @@ async function ficheImg(p){
   const ops=[];let y=M;const text=(t,font,col,lh,x,w)=>{for(const l of wrap(t,font,w||IN)){y+=lh;ops.push([l,font,col,x||M,y-lh*0.26])}};
   if(p.type){text(p.type,`600 34px ${BF}`,'#ff9a83',46);y+=6}
   text(p.name,`800 ${p.name.length>45?52:68}px ${HF}`,'#fbf6ff',p.name.length>45?62:78);y+=M*0.8;const band=y;y+=M*0.55;
-  const rows=[['Départ (mains)',p.hold],['Nombre de temps',p.beats?beatsLabel(p.beats):''],['Apprise',p.place],['Date',whenLabel(p.when)],['Niveau',lvOf(p.level).l]].filter(r=>r[1]),cw=(IN-40)/2;
+  const rows=[['Départ (mains)',p.hold],['Nombre de temps',p.beats?beatsLabel(p.beats):'']].filter(r=>r[1]),cw=(IN-40)/2;
   for(let i=0;i<rows.length;i+=2){const y0=y;let ym=y;[0,1].forEach(k=>{const r=rows[i+k];if(!r)return;y=y0;const x=M+k*(cw+40),last=k===0&&!rows[i+1];text(r[0],`500 28px ${BF}`,'#6a6370',40,x,cw);text(r[1],`600 38px ${BF}`,'#1b1720',50,x,last?IN:cw);ym=Math.max(ym,y)});y=ym+26}
   const head=t=>{y+=14;text(t,`700 42px ${HF}`,'#1b1720',58);y+=6};
   if((p.notes||'').trim()){head('Explications');text(p.notes.trim(),`400 36px ${BF}`,'#1b1720',54);y+=20}
