@@ -14,7 +14,7 @@ h1,h2,h3,.stitle,.dname,.fig b,.card b{font-family:Archivo,-apple-system,"Segoe 
 h1{font-size:clamp(32px,8vw,46px);line-height:1.05;margin:0;font-weight:800}
 #sum{margin:8px 0 0;opacity:.82;font-size:15px}
 .topr{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.slot{width:clamp(104px,28vw,176px);flex:none}
+.logo{display:block;width:62px;height:auto;flex:none;margin:8px 0 0;align-self:center}.empty .logo.big{width:112px;margin:0 auto}
 .modebtn{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:var(--bandink);display:grid;place-items:center;cursor:pointer}
 .mute{color:var(--mute)}.small{font-size:14px}.hint{color:var(--mute);font-size:15px;margin:6px 0}
 .kick{margin:0;color:var(--mute);font-size:14px;font-weight:600}
@@ -223,13 +223,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
       <p id="sum">Chargement de tes passes…</p>
     </div>
     <div class="topr"><div class="topbtns"><button id="b-bk" class="modebtn" aria-label="Sauvegarde et stockage"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M3 4h18v4H3z"/><path d="M12 11.5v6M9.2 14.8l2.8 2.8 2.8-2.8"/></svg></button><button id="b-mode" class="modebtn" aria-label="Mode d’affichage"></button></div>
-    <svg class="slot" viewBox="0 0 170 70" aria-hidden="true">
-      <rect x="2" y="23" width="166" height="24" rx="12" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/>
-      <line x1="16" y1="35" x2="154" y2="35" stroke="currentColor" stroke-opacity=".35" stroke-dasharray="4 6"/>
-      <path d="M60 35 C 74 8, 98 8, 112 35" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
-      <circle cx="54" cy="35" r="10" fill="var(--bandink)"/>
-      <circle cx="118" cy="35" r="10" fill="var(--acc)"/>
-    </svg></div>
+    <svg class="logo" viewBox="64 103 384 307" fill="none" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M256 196L336 382L420 196" stroke="var(--acc)"/><path d="M92 196L176 382L256 196" stroke="var(--bandink)"/><circle cx="175" cy="146" r="39" fill="var(--bandink)"/><circle cx="337" cy="146" r="39" fill="var(--acc)"/></svg></div>
   </div>
 </header>
 <div id="maj" class="maj" hidden role="status"><span id="maj-t"></span><button id="maj-go" class="btn sm">Actualiser</button></div>
@@ -480,7 +474,7 @@ function filtered(){
   const cmp={name:byName,type:(a,b)=>byKey('type',a,b),place:(a,b)=>byKey('place',a,b),recent:(a,b)=>(b.createdAt||0)-(a.createdAt||0),level:(a,b)=>(PRIO[a.level]??0)-(PRIO[b.level]??0)||byName(a,b)}[sort]||byName;
   return r.sort(cmp);
 }
-const EMPTY=`<div class="empty"><svg viewBox="0 0 170 70" aria-hidden="true"><rect x="2" y="23" width="166" height="24" rx="12" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5"/><line x1="16" y1="35" x2="154" y2="35" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 6"/><path d="M60 35 C 74 8, 98 8, 112 35" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="35" r="10" fill="var(--band)"/><circle cx="118" cy="35" r="10" fill="var(--acc)"/></svg><h2>Ton répertoire est vide</h2><p>Ajoute ta première passe : un nom suffit, tu compléteras le type, la vidéo et les explications plus tard.</p><button class="btn" data-new>Ajouter une passe</button></div>`;
+const EMPTY=`<div class="empty"><svg class="logo big" viewBox="64 103 384 307" fill="none" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M256 196L336 382L420 196" stroke="var(--acc)"/><path d="M92 196L176 382L256 196" stroke="var(--ink)"/><circle cx="175" cy="146" r="39" fill="var(--ink)"/><circle cx="337" cy="146" r="39" fill="var(--acc)"/></svg><h2>Ton répertoire est vide</h2><p>Ajoute ta première passe : un nom suffit, tu compléteras le type, la vidéo et les explications plus tard.</p><button class="btn" data-new>Ajouter une passe</button></div>`;
 const byKey=(k,a,b)=>(a[k]?0:1)-(b[k]?0:1)||cmpS(a[k]||'',b[k]||'')||byName(a,b);
 function grouped(r,k,fn){const n=new Map();r.forEach(p=>n.set(p[k]||'',(n.get(p[k]||'')||0)+1));let h='',last=null;for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc((k==='when'?whenLabel(t):t)||{type:'Sans type',hold:'Position non précisée',when:'Date non précisée'}[k]||'Lieu non précisé')}</span><span>${n.get(t)}</span></h3>`;last=t}h+=fn(p)}return h}
 function crow(p,gk){const l=lvOf(p.level),nv=(p.videos||[]).length+linksOf(p).length,nc=combosOf(p).length;
