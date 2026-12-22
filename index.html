@@ -383,7 +383,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   </div>
 </div>
 <div id="xp" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="xp-title">
-  <div class="shead"><button class="hbtn" id="xp-close">Fermer</button><span id="xp-title" class="stitle">Partager A–B</span><span class="xpsp"></span></div>
+  <div class="shead"><button class="hbtn" id="xp-close">Fermer</button><span id="xp-title" class="stitle">Partager</span><span class="xpsp"></span></div>
   <div class="sbody wrap">
     <div id="xp-v" class="xpv"></div>
     <div id="xp-bar" class="pbar" style="margin-top:12px"><i></i></div>
@@ -527,7 +527,7 @@ function renderFilters(){
 let cur=null,stack=[],curVK=null;
 function vidsHTML(p){
   let h=(p.videos||[]).filter(x=>/^[A-Za-z0-9_-]{8,64}$/.test(x.id||'')).map(x=>`<div class="vid" data-pid="${esc(p.id)}" data-vid="${x.id}" data-vk="${esc(exKey(x))}"><p class="vcap"><span class="vn">${esc(vlabelIn(p,x))}</span>${canWrite?'<button data-vc="ren">Renommer</button>':''}</p><div class="vframe"><video data-src="${x.id}" data-at="${tAt(x.ab&&x.ab.a)}" data-auto="1" controls playsinline preload="metadata"></video></div><div class="seekrow" hidden><input type="range" class="seek" min="0" max="1000" value="0" aria-label="Position dans la vidéo"><span class="tcur">0:00,0</span></div><div class="vctl"><button data-vc="rate" data-r="0.5">0,5×</button><button data-vc="rate" data-r="0.75">0,75×</button><button data-vc="rate" data-r="1" class="on">1×</button><button data-vc="rate" data-r="1.5">1,5×</button><button data-vc="mir">Miroir</button></div>
-  <div class="vab"><button data-vc="a">Début A</button><button data-vc="b">Fin B</button><button data-vc="ab" disabled aria-label="Boucler A–B">Boucler</button><button data-vc="abx" hidden>Effacer A–B</button>${canWrite?'<button data-vc="ablock" hidden aria-pressed="false"></button><div class="vend"><button data-vc="xport" aria-label="Partager le passage A–B avec la fiche">'+SHAREI+'</button><div class="vmore"><button data-vc="more" aria-expanded="false" aria-label="Autres actions sur la vidéo">'+DOTS+'</button><div class="vmenu" hidden><button data-vc="share">Ajouter à une autre passe</button><button data-vc="crop">Recadrer</button><button data-vc="vdel" class="vdel">Supprimer la vidéo</button></div></div></div>':''}</div>${canWrite?'<div class="panel crop" hidden><p class="vdm">Zoome, puis fais glisser la vidéo pour cadrer les danseurs.</p><label class="zl">Zoom <input type="range" class="zoom" min="1" max="4" step="0.05" value="1"></label><div class="prow"><button data-vc="crok" class="on">Enregistrer le cadrage</button><button data-vc="crreset">Sans recadrage</button><button data-vc="crno">Annuler</button></div></div>':''}</div>`).join('');
+  <div class="vab"><button data-vc="a">Début A</button><button data-vc="b">Fin B</button><button data-vc="ab" disabled aria-label="Boucler A–B">Boucler</button><button data-vc="abx" hidden>Effacer A–B</button>${canWrite?'<button data-vc="ablock" hidden aria-pressed="false"></button><div class="vend"><button data-vc="xport" aria-label="Partager la vidéo avec la fiche">'+SHAREI+'</button><div class="vmore"><button data-vc="more" aria-expanded="false" aria-label="Autres actions sur la vidéo">'+DOTS+'</button><div class="vmenu" hidden><button data-vc="share">Ajouter à une autre passe</button><button data-vc="crop">Recadrer</button><button data-vc="vdel" class="vdel">Supprimer la vidéo</button></div></div></div>':''}</div>${canWrite?'<div class="panel crop" hidden><p class="vdm">Zoome, puis fais glisser la vidéo pour cadrer les danseurs.</p><label class="zl">Zoom <input type="range" class="zoom" min="1" max="4" step="0.05" value="1"></label><div class="prow"><button data-vc="crok" class="on">Enregistrer le cadrage</button><button data-vc="crreset">Sans recadrage</button><button data-vc="crno">Annuler</button></div></div>':''}</div>`).join('');
   const ls=linksOf(p),yt=ls.filter(u=>ytInfo(u)),other=ls.filter(u=>!ytInfo(u));
   h+=yt.map(u=>ytHTML(u)).join('');
   h+=other.map(u=>`<a class="extlink" href="${esc(u)}" target="_blank" rel="noopener">${PLAY} ${linkLabel(u)}</a>`).join(other.length>1?'<br>':'');
@@ -761,6 +761,7 @@ function shrink(file,onProg,ctl){
 }
 const jobs=[];let jobBusy=false;
 /* ---------- export d'un passage A–B avec la fiche ----------
+   Sans A–B : vidéo entière. Si elle n'est ni recadrée ni en miroir, le fichier d'origine part tel quel, sans réenregistrement.
    Le passage est relu en temps réel et réenregistré (recadrage et miroir compris), la fiche est dessinée en image.
    Rien ne quitte le téléphone avant le menu de partage. */
 let XP=null;
@@ -821,33 +822,35 @@ async function ficheImg(p){
 }
 const xpMsg=(t,bad)=>{const m=$('#xp-msg');m.textContent=t||'';m.classList.toggle('bad',!!bad)};
 function openExport(box){
-  const p=byId.get(box.dataset.pid),v=curVid(box),a=+box.dataset.a,b=+box.dataset.b;if(!p||!v)return;
-  if(!(box.dataset.a&&box.dataset.b&&b>a)){toast('Place d’abord le début A et la fin B sous la vidéo, puis partage.');return}
-  if(!canShrink()||!pickMT()){toast('Cet appareil ne sait pas découper les vidéos.');return}
-  if(jobBusy||jobs.length){toast('Une vidéo est en cours de compression : attends la fin pour partager.');return}
+  const p=byId.get(box.dataset.pid),v=curVid(box);let a=+box.dataset.a,b=+box.dataset.b;if(!p||!v)return;
+  const whole=!(box.dataset.a&&box.dataset.b&&b>a),mir=box.querySelector('.vframe').classList.contains('mir'),crop=v.crop&&+v.crop.z>1.001?v.crop:null,direct=whole&&!mir&&!crop;
+  if(whole){a=0;b=Infinity}
+  if(!direct&&(!canShrink()||!pickMT())){toast('Cet appareil ne sait pas découper les vidéos.');return}
+  if(!direct&&(jobBusy||jobs.length)){toast('Une vidéo est en cours de compression : attends la fin pour partager.');return}
   primeAwake();pauseIn('#d-vids');
-  XP={pid:p.id,id:v.id,a,b,crop:v.crop||null,mir:box.querySelector('.vframe').classList.contains('mir'),name:p.name.replace(/[\\/:*?"<>|\s]+/g,' ').trim().slice(0,60)||'Passe',files:null,urls:[],run:false,ctl:{}};
+  XP={pid:p.id,id:v.id,a,b,crop,mir,whole,direct,name:p.name.replace(/[\\/:*?"<>|\s]+/g,' ').trim().slice(0,60)||'Passe',files:null,urls:[],run:false,ctl:{}};
   $('#xp-title').textContent=p.name;$('#xp-done').hidden=true;$('#xp').hidden=false;$('#xp').scrollTop=0;lock();runExport();
 }
 async function runExport(){
-  const x=XP;if(!x||x.run||jobBusy)return;
-  x.run=jobBusy=true;x.ctl={};const go=$('#xp-go'),bar=$('#xp-bar'),host=$('#xp-v');go.hidden=true;bar.hidden=false;bar.firstElementChild.style.width='0';xpMsg('Préparation…');keepAwake();
+  const x=XP;if(!x||x.run||(!x.direct&&jobBusy))return;
+  x.run=true;if(!x.direct)jobBusy=true;x.ctl={};const go=$('#xp-go'),bar=$('#xp-bar'),host=$('#xp-v');go.hidden=true;bar.hidden=false;bar.firstElementChild.style.width='0';xpMsg('Préparation…');keepAwake();
   try{
-    initSh();const c=await vcOpen(),r=c&&await c.match(vkey(x.id)),src=r&&await r.blob();if(!src||!src.size)throw {code:'missing'};if(XP!==x)return;
-    const cv=document.createElement('canvas');host.innerHTML='';sh.v.className='src';host.append(sh.v,cv);
-    const out=await cutAB(src,{a:x.a,b:x.b,crop:x.crop,mir:x.mir,cv},(t,d)=>{if(XP!==x)return;bar.firstElementChild.style.width=Math.min(100,Math.round(t/d*100))+'%';xpMsg(`Découpe en cours : ${Math.min(Math.round(t),Math.round(d))} s sur ${Math.round(d)} s. Reste sur l’appli.`)},x.ctl);
+    if(!x.direct)initSh();const c=await vcOpen(),r=c&&await c.match(vkey(x.id)),src=r&&await r.blob();if(!src||!src.size)throw {code:'missing'};if(XP!==x)return;
+    let out;if(x.direct)out={blob:src,type:src.type||'video/mp4'};
+    else{const cv=document.createElement('canvas');host.innerHTML='';sh.v.className='src';host.append(sh.v,cv);
+    out=await cutAB(src,{a:x.a,b:x.b,crop:x.crop,mir:x.mir,cv},(t,d)=>{if(XP!==x)return;bar.firstElementChild.style.width=Math.min(100,Math.round(t/d*100))+'%';xpMsg(`${x.whole?'Préparation':'Découpe'} en cours : ${isFinite(d)?`${Math.min(Math.round(t),Math.round(d))} s sur ${Math.round(d)} s`:`${Math.round(t)} s`}. Reste sur l’appli.`)},x.ctl)}
     if(XP!==x)return;const img=await ficheImg(byId.get(x.pid));if(XP!==x)return;
-    x.files={v:new File([out.blob],`${x.name}.${out.type==='video/mp4'?'mp4':'webm'}`,{type:out.type}),f:new File([img],`${x.name} - fiche.png`,{type:'image/png'})};
+    x.files={v:new File([out.blob],`${x.name}.${/quicktime/.test(out.type)?'mov':/webm/.test(out.type)?'webm':'mp4'}`,{type:out.type}),f:new File([img],`${x.name} - fiche.png`,{type:'image/png'})};
     x.urls=[URL.createObjectURL(x.files.v),URL.createObjectURL(x.files.f)];
-    $('#jobv').appendChild(sh.v);sh.v.className='';const res=document.createElement('video');res.className='res';res.controls=true;res.playsInline=true;res.setAttribute('playsinline','');res.src=x.urls[0]+'#t=0.1';host.innerHTML='';host.append(res);
+    if(!x.direct){$('#jobv').appendChild(sh.v);sh.v.className=''}const res=document.createElement('video');res.className='res';res.controls=true;res.playsInline=true;res.setAttribute('playsinline','');res.src=x.urls[0]+'#t=0.1';host.innerHTML='';host.append(res);
     $('#xp-f').src=x.urls[1];bar.hidden=true;$('#xp-done').hidden=false;go.textContent='Partager la vidéo et la fiche';go.hidden=false;
-    xpMsg(`Prêt : ${out.secs.toFixed(1).replace('.',',')} s de vidéo${x.crop&&x.crop.z>1.01?' recadrée':''}${x.mir?', en miroir':''}, ${mb(out.blob.size)}.`);
+    xpMsg(`Prêt : ${x.whole?'vidéo entière':out.secs.toFixed(1).replace('.',',')+' s de vidéo'}${x.crop?' recadrée':''}${x.mir?', en miroir':''}, ${mb(out.blob.size)}.`);
   }catch(e){
-    const c=e&&e.code;if(XP===x&&c!=='cancel'){bar.hidden=true;go.hidden=c==='missing';go.textContent=c==='blocked'?'Lancer la découpe':'Recommencer';
-      xpMsg(c==='blocked'?'Touche le bouton pour lancer la découpe.':c==='hidden'?'Découpe interrompue : l’appli est passée en arrière-plan.':c==='missing'?'Cette vidéo n’est pas sur ce téléphone.':'Impossible de découper cette vidéo.',c!=='blocked')}
+    const c=e&&e.code;if(XP===x&&c!=='cancel'){bar.hidden=true;go.hidden=c==='missing';go.textContent=c==='blocked'?'Lancer':'Recommencer';
+      xpMsg(c==='blocked'?'Touche le bouton pour lancer la préparation.':c==='hidden'?'Préparation interrompue : l’appli est passée en arrière-plan.':c==='missing'?'Cette vidéo n’est pas sur ce téléphone.':'Impossible de préparer cette vidéo.',c!=='blocked')}
   }finally{
-    if(sh&&sh.v.parentElement!==$('#jobv')){$('#jobv').appendChild(sh.v);sh.v.className=''}
-    x.run=jobBusy=false;keepAwake();runJobs();
+    if(!x.direct&&sh&&sh.v.parentElement!==$('#jobv')){$('#jobv').appendChild(sh.v);sh.v.className=''}
+    x.run=false;if(!x.direct)jobBusy=false;keepAwake();runJobs();
   }
 }
 function closeExport(){const x=XP;XP=null;$('#xp').hidden=true;if(x){if(x.ctl&&x.ctl.stop)x.ctl.stop();x.urls.forEach(u=>URL.revokeObjectURL(u))}$('#xp-v').innerHTML='';$('#xp-f').removeAttribute('src');lock()}
