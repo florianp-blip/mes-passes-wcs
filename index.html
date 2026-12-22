@@ -308,7 +308,6 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <fieldset class="fld" id="f-levelw"><legend>Niveau de maîtrise</legend><div class="seg" id="f-level"></div></fieldset>
     <label class="fld"><span>Départ : position des mains</span><select id="f-hold"></select></label>
     <label class="fld" id="f-holdxw" hidden><span>Autre position de départ</span><input id="f-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
-    <label class="fld"><span>Précisions sur le départ</span><input id="f-start" autocomplete="off" placeholder="Ex. après un sugar push, démarre sur le 1"></label>
     <fieldset class="fld"><legend>Nombre de temps</legend><div class="seg" id="f-beats"></div></fieldset>
     <label class="fld"><span>Explications</span><textarea id="f-notes" rows="7" placeholder="Déroulé, comptes, points clés, erreurs à éviter…"></textarea></label>
     <div class="fld"><label for="f-place" class="flab">Où je l’ai apprise</label><input id="f-place" list="dl-place" autocomplete="off" placeholder="Cours, stage, festival, prof…"><div class="chips plcs" id="f-places" data-for="f-place"></div></div>
@@ -642,7 +641,7 @@ function fillHold(val){
 function dupPass(id){
   const p=byId.get(id);if(!p||!canWrite)return;openEdit();if(!form)return;
   $('#e-title').textContent='Dupliquer la passe';
-  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';$('#f-start').value=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
+  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';form.start=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
   setSeg('f-level',p.level||'travailler');setSeg('f-beats',p.beats||'');fillHold(p.hold);
   form.combos=new Set((p.combos||[]).filter(x=>byId.has(x)));form.videos=(p.videos||[]).map(v=>JSON.parse(JSON.stringify(v)));
   renderFormVids();renderPick();markPlaces('f-places');markPlaces('f-types');$('#e-again').hidden=true;fitName();const i=$('#f-name');i.focus();i.select();
@@ -653,7 +652,7 @@ function openEdit(id){
   const p=id?byId.get(id):null;
   form={id:p?p.id:db.collection('passes').doc().id,isNew:!p,videos:(p?.videos||[]).map(v=>({...v})),combos:new Set((p?.combos||[]).filter(x=>byId.has(x))),added:[],removed:[],busy:0};
   $('#e-title').textContent=p?'Modifier la passe':'Nouvelle passe';
-  $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';$('#f-start').value=p?.start||'';$('#f-notes').value=p?.notes||'';
+  $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';form.start=p?.start||'';$('#f-notes').value=p?.notes||'';
   $('#f-place').value=p?.place||'';setLinks(p?linksOf(p):[]);$('#f-cq').value='';
   setSeg('f-level',p?.level||'travailler');$('#f-levelw').hidden=!!p;setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
   $('#f-err').hidden=true;$('#e-again').hidden=!form.isNew;upMsg('');
@@ -1110,7 +1109,7 @@ async function saveForm(again){
   if(!name){$('#f-err').hidden=false;$('#edit').scrollTop=0;$('#f-name').focus();return}
   if(form.busy){toast('Patiente, une vidéo est en cours d’envoi.');return}
   const prev=byId.get(form.id),hs=$('#f-hold').value;
-  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:$('#f-start').value.trim(),beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:prev?.when||'',links:getLinks(),link:getLinks()[0]||'',combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>exKey(x)===exKey(v)),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
+  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:form.start||'',beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:prev?.when||'',links:getLinks(),link:getLinks()[0]||'',combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>exKey(x)===exKey(v)),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
   const fm=form;jobs.forEach(j=>{if(j.passId===fm.id)j.pname=name});[$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=true);
   const res=await Promise.race([write(fm.id,()=>ref(fm.id).set(data)),new Promise(r=>setTimeout(()=>r('pending'),4000))]);
   [$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=false);
