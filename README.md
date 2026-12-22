@@ -25,4 +25,5 @@ L’appli est écrite directement dans ces fichiers, sans étape de construction
 - `store.js` : stockage sur l’appareil.
 - `zip.js` : lecture et écriture des sauvegardes.
 - `backup.js` : écran de sauvegarde.
-- `sw.js` : démarrage hors connexion.
+- `maj.js` : détection et affichage des nouvelles versions.
+- `sw.js` : démarrage hors connexion. Augmenter `VERSION` à chaque modification, sinon les téléphones ne reçoivent pas la mise à jour.

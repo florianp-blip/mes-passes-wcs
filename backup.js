@@ -111,6 +111,4 @@
   $('#bk-file').addEventListener('change', e => imp(e.target.files));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bk').hidden) close(); });
   WCSStore.ready.then(() => { due(); if (tryGet()) open(); });
-
-  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
 })();

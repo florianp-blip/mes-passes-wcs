@@ -1,8 +1,8 @@
 /* Mes passes WCS — service worker : l'appli s'ouvre sans réseau, et les vidéos sont lues depuis le téléphone. */
-const VERSION = 'v30';
+const VERSION = 'v31';   // à augmenter à chaque modification : c'est ce qui déclenche la mise à jour sur le téléphone
 const SHELL = 'wcs-shell-' + VERSION;
 const VIDEOS = 'wcs-videos-v1';
-const FILES = ['./', 'index.html', 'store.js', 'zip.js', 'backup.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'store.js', 'zip.js', 'backup.js', 'maj.js', 'manifest.webmanifest',
   'fonts/archivo-latin-600-normal.woff2', 'fonts/archivo-latin-700-normal.woff2', 'fonts/archivo-latin-800-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -29,16 +29,17 @@ async function video(req, path) {
   if (!range) return hit;
   return sliced(await hit.blob(), range, hit.headers.get('Content-Type') || 'video/mp4');
 }
-// Appli : copie du téléphone d'abord (démarrage immédiat, même sans réseau), mise à jour en arrière-plan.
-async function shell(req, event) {
+// Appli : toujours la copie du téléphone (démarrage immédiat, même sans réseau). Une nouvelle version s'installe
+// d'un bloc avec un nouveau VERSION, pour ne jamais mélanger des fichiers de deux versions.
+async function shell(req) {
   const c = await caches.open(SHELL);
   const key = req.mode === 'navigate' ? 'index.html' : req;
   const hit = await c.match(key, { ignoreSearch: true });
-  const net = fetch(req.mode === 'navigate' ? 'index.html' : req, { cache: 'no-cache' })
+  if (hit) return hit;
+  const net = await fetch(req.mode === 'navigate' ? 'index.html' : req, { cache: 'no-cache' })
     .then(r => { if (r && r.ok && r.type === 'basic') c.put(key, r.clone()); return r; })
     .catch(() => null);
-  if (hit) { event.waitUntil(net); return hit; }
-  return (await net) || new Response('Hors connexion', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  return net || new Response('Hors connexion', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -47,5 +48,5 @@ self.addEventListener('fetch', e => {
   if (u.origin !== self.location.origin) return;
   if (u.pathname.startsWith('/_blob/') || u.pathname.startsWith('/_thumb/')) { e.respondWith(video(req, u.pathname)); return; }
   if (!u.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
-  e.respondWith(shell(req, e));
+  e.respondWith(shell(req));
 });
