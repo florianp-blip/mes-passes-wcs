@@ -208,7 +208,7 @@ body.gsel .gck{display:grid;place-items:center;position:absolute;top:10px;right:
 .selx{flex:none;width:40px;height:40px;margin-left:-6px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
 .selbar #sel-n{flex:1;font-weight:700;font-size:15px}
 body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
-.flab{font-weight:700;font-size:14px;color:var(--mute)}.plcs{margin-top:4px}.plcs:empty{display:none}.plcs .chip svg{margin-left:-4px}
+.whenrow{display:grid;grid-template-columns:3fr 2fr;gap:8px}.flab{font-weight:700;font-size:14px;color:var(--mute)}.plcs{margin-top:4px}.plcs:empty{display:none}.plcs .chip svg{margin-left:-4px}
 .bknow{margin:-2px 0 8px;font-size:13px;color:var(--mute)}
 .maj{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:calc(100% - 24px);max-width:756px;margin:12px auto 0;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45);font-size:15px;font-weight:600}.maj span{flex:1}.maj .btn{flex:none;min-height:44px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px);font-size:15px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
@@ -247,6 +247,8 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
         <option value="recent">Par type, ajoutées récemment</option>
         <option value="level">Par type, à travailler d’abord</option>
         <option value="place">Par lieu d’apprentissage</option>
+        <option value="hold">Par position main</option>
+        <option value="when">Par date</option>
       </select>
     </div>
     <div id="active" class="activechips"></div>
@@ -311,6 +313,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <fieldset class="fld"><legend>Nombre de temps</legend><div class="seg" id="f-beats"></div></fieldset>
     <label class="fld"><span>Explications</span><textarea id="f-notes" rows="7" placeholder="Déroulé, comptes, points clés, erreurs à éviter…"></textarea></label>
     <div class="fld"><label for="f-place" class="flab">Où je l’ai apprise</label><input id="f-place" list="dl-place" autocomplete="off" placeholder="Cours, stage, festival, prof…"><div class="chips plcs" id="f-places" data-for="f-place"></div></div>
+    <fieldset class="fld"><legend>Quand je l’ai apprise</legend><div class="whenrow"><select id="f-wm" aria-label="Mois"></select><select id="f-wy" aria-label="Année"></select></div><p class="hint" id="f-whint">Si tu laisses vide, l’appli prend l’année du lieu et le mois de la vidéo.</p></fieldset>
     <fieldset class="fld"><legend>Vidéos</legend>
       <div id="f-vids"></div>
       <p id="f-up" class="upmsg" hidden></p>
@@ -436,6 +439,7 @@ const hasVid=p=>(p.videos||[]).length>0||linksOf(p).length>0;
 const COLL=new Intl.Collator('fr',{sensitivity:'base',numeric:true}),cmpS=COLL.compare;
 const byName=(a,b)=>cmpS(a.name||'',b.name||'');
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const whenLabel=w=>/^\d{4}$/.test(w||'')?w:monthLabel(w);
 function monthLabel(m){if(!/^\d{4}-\d{2}$/.test(m||''))return '';const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
@@ -444,14 +448,14 @@ let passes=[],inbox=[],galCur=null,byId=new Map(),db=null,assets=null,writeOK=nu
 let statusMsg='Chargement de tes passes…';
 let selMode=false,selView='passes',vpIds=null;const selIds=new Set(),vSel=new Set();let bk=null;
 const F={q:'',type:new Set(),level:new Set(),hold:new Set(),place:new Set(),beats:new Set(),video:''};
-let sort=load('wcs-sort','name');if(!['name','place','recent','level'].includes(sort))sort='name';$('#sort').value=sort;
+let sort=load('wcs-sort','name');if(!['name','place','recent','level','hold','when'].includes(sort))sort='name';$('#sort').value=sort;
 
 Object.defineProperty(Element.prototype,'html',{configurable:true,set(h){if(this._h!==h){this._h=h;this.innerHTML=h}}});
 /* ---------- liste ---------- */
 let rev=new Map();const hayM=new WeakMap(),hay2M=new WeakMap();
 function reindex(){rev=new Map();for(const q of passes)for(const id of q.combos||[])if(id!==q.id){let x=rev.get(id);if(!x)rev.set(id,x=new Set());x.add(q.id)}}
 function combosOf(p){const s=new Set((p.combos||[]).filter(id=>id!==p.id&&byId.has(id)));const r=rev.get(p.id);if(r)for(const id of r)if(id!==p.id&&byId.has(id))s.add(id);return [...s]}
-const hayOf=p=>{let h=hayM.get(p);if(h==null){h=norm([p.name,p.type,p.hold,p.start,p.notes,p.place,beatsLabel(p.beats)].join(' '));hayM.set(p,h)}return h};
+const hayOf=p=>{let h=hayM.get(p);if(h==null){h=norm([p.name,p.type,p.hold,p.start,p.notes,p.place,whenLabel(p.when),beatsLabel(p.beats)].join(' '));hayM.set(p,h)}return h};
 const hay2Of=p=>{let h=hay2M.get(p);if(h==null){h=norm([p.name,p.type,p.place,p.hold].join(' '));hay2M.set(p,h)}return h};
 function activeCount(){return ['type','level','hold','place','beats'].reduce((n,k)=>n+F[k].size,0)+(F.video?1:0)}
 function fLabel(k,v){if(k==='level')return lvOf(v).s;if(k==='beats')return beatsLabel(v);return v||'Non précisé'}
@@ -468,9 +472,9 @@ function filtered(){
 }
 const EMPTY=`<div class="empty"><svg viewBox="0 0 170 70" aria-hidden="true"><rect x="2" y="23" width="166" height="24" rx="12" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5"/><line x1="16" y1="35" x2="154" y2="35" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 6"/><path d="M60 35 C 74 8, 98 8, 112 35" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/><circle cx="54" cy="35" r="10" fill="var(--band)"/><circle cx="118" cy="35" r="10" fill="var(--acc)"/></svg><h2>Ton répertoire est vide</h2><p>Ajoute ta première passe : un nom suffit, tu compléteras le type, la vidéo et les explications plus tard.</p><button class="btn" data-new>Ajouter une passe</button></div>`;
 const byKey=(k,a,b)=>(a[k]?0:1)-(b[k]?0:1)||cmpS(a[k]||'',b[k]||'')||byName(a,b);
-function grouped(r,k,fn){const n=new Map();r.forEach(p=>n.set(p[k]||'',(n.get(p[k]||'')||0)+1));let h='',last=null;for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc(t||(k==='type'?'Sans type':'Lieu non précisé'))}</span><span>${n.get(t)}</span></h3>`;last=t}h+=fn(p)}return h}
+function grouped(r,k,fn){const n=new Map();r.forEach(p=>n.set(p[k]||'',(n.get(p[k]||'')||0)+1));let h='',last=null;for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc((k==='when'?whenLabel(t):t)||{type:'Sans type',hold:'Position non précisée',when:'Date non précisée'}[k]||'Lieu non précisé')}</span><span>${n.get(t)}</span></h3>`;last=t}h+=fn(p)}return h}
 function crow(p,gk){const l=lvOf(p.level),nv=(p.videos||[]).length+linksOf(p).length,nc=combosOf(p).length;
-  const meta=[gk!=='type'&&p.type,p.beats&&beatsLabel(p.beats),p.hold,gk!=='place'&&p.place].filter(Boolean).map(esc).join(' · ');
+  const meta=[gk!=='type'&&p.type,p.beats&&beatsLabel(p.beats),gk!=='hold'&&p.hold,gk!=='place'&&p.place].filter(Boolean).map(esc).join(' · ');
   const pk=selMode&&selIds.has(p.id);
   return `<button class="crow${pk?' picked':''}" ${selMode?`data-pick="${esc(p.id)}" aria-pressed="${pk}"`:`data-open="${esc(p.id)}"`}>${selMode?`<span class="ck">${pk?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':''}</span>`:`<span class="cdot" style="background:${l.c}"></span>`}<span class="cb"><span class="cn">${esc(p.name)}</span>${meta?`<span class="cm">${meta}</span>`:''}</span>${nv||nc?`<span class="ci">${nv?`<span>${PLAY}${nv>1?nv:''}</span>`:''}${nc?`<span>${LINK}${nc}</span>`:''}</span>`:''}</button>`}
 function renderList(){
@@ -481,8 +485,8 @@ function renderList(){
   const r=filtered(),filt=activeCount()||F.q.trim();
   $('#rescount').textContent=filt?`${r.length} sur ${pl(passes.length,'passe')}`:pl(passes.length,'passe');
   el.classList.toggle('compact',r.length>0);
-  const gk=sort==='place'?'place':'type';
-  el.html=!r.length?'':grouped([...r].sort((a,b)=>(a[gk]?0:1)-(b[gk]?0:1)||cmpS(a[gk]||'',b[gk]||'')),gk,p=>crow(p,gk));
+  const gk=['place','hold','when'].includes(sort)?sort:'type',dir=gk==='when'?-1:1;
+  el.html=!r.length?'':grouped([...r].sort((a,b)=>(a[gk]?0:1)-(b[gk]?0:1)||dir*cmpS(a[gk]||'',b[gk]||'')),gk,p=>crow(p,gk));
   if(!r.length)el.html=`<div class="none"><p>Aucune passe ne correspond.</p><button class="btn ghost sm" data-clear>Effacer la recherche et les filtres</button></div>`;
 }
 function renderActive(){
@@ -582,7 +586,7 @@ function renderDetail(){
   if(vk!==curVK){curVK=vk;$('#d-vids').innerHTML=vidsHTML(p)}
   refreshMarks();
   const cs=combosOf(p).sort((a,b)=>byName(byId.get(a),byId.get(b))),nj=jobs.filter(j=>j.passId===p.id).length;
-  const rows=[['Départ (mains)',esc(p.hold||'Non précisé')+(p.start?`<br><span class="mute">${esc(p.start)}</span>`:'')],['Nombre de temps',esc(beatsLabel(p.beats))],['Apprise',esc(p.place||'Non précisé')]];
+  const rows=[['Départ (mains)',esc(p.hold||'Non précisé')+(p.start?`<br><span class="mute">${esc(p.start)}</span>`:'')],['Nombre de temps',esc(beatsLabel(p.beats))],['Apprise',esc(p.place||'Non précisé')],['Date',esc(whenLabel(p.when)||'Non précisée')]];
   $('#d-info').html=`${nj?`<p class="hint">${pl(nj,'vidéo')} en cours de compression, elle${nj>1?'s':''} apparaîtr${nj>1?'ont':'a'} ici automatiquement.</p>`:''}<h3 class="dh">Explications</h3>${p.notes?`<p class="notes">${esc(p.notes)}</p>`:'<p class="hint">Pas encore d’explications.</p>'}
   <h3 class="dh">S’enchaîne avec</h3>${cs.length?`<div class="chips">${cs.map(id=>`<button class="chip" data-open="${esc(id)}" data-push="1">${LINK} ${esc(byId.get(id).name)}</button>`).join('')}</div>`:'<p class="hint">Aucune combinaison liée.</p>'}
   <dl class="info">${rows.map(([a,b])=>`<div class="row"><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
@@ -641,7 +645,7 @@ function fillHold(val){
 function dupPass(id){
   const p=byId.get(id);if(!p||!canWrite)return;openEdit();if(!form)return;
   $('#e-title').textContent='Dupliquer la passe';
-  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';form.start=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
+  $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';form.start=p.start||'';form.whenBy=p.whenBy||'';setWhen(p.when);$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
   setSeg('f-level',p.level||'travailler');setSeg('f-beats',p.beats||'');fillHold(p.hold);
   form.combos=new Set((p.combos||[]).filter(x=>byId.has(x)));form.videos=(p.videos||[]).map(v=>JSON.parse(JSON.stringify(v)));
   renderFormVids();renderPick();markPlaces('f-places');markPlaces('f-types');$('#e-again').hidden=true;fitName();const i=$('#f-name');i.focus();i.select();
@@ -652,7 +656,7 @@ function openEdit(id){
   const p=id?byId.get(id):null;
   form={id:p?p.id:db.collection('passes').doc().id,isNew:!p,videos:(p?.videos||[]).map(v=>({...v})),combos:new Set((p?.combos||[]).filter(x=>byId.has(x))),added:[],removed:[],busy:0};
   $('#e-title').textContent=p?'Modifier la passe':'Nouvelle passe';
-  $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';form.start=p?.start||'';$('#f-notes').value=p?.notes||'';
+  $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';form.start=p?.start||'';form.whenBy=p?.whenBy||'';setWhen(p?.when);$('#f-whint').hidden=!!p;$('#f-notes').value=p?.notes||'';
   $('#f-place').value=p?.place||'';setLinks(p?linksOf(p):[]);$('#f-cq').value='';
   setSeg('f-level',p?.level||'travailler');$('#f-levelw').hidden=!!p;setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
   $('#f-err').hidden=true;$('#e-again').hidden=!form.isNew;upMsg('');
@@ -1098,7 +1102,7 @@ function dupWhere(pl){
   if(pl.some(x=>x.t==='batch'))parts.push('deux fois dans ta sélection');
   return parts.length>1?parts.slice(0,-1).join(', ')+' et '+parts[parts.length-1]:parts[0]||'';
 }
-const dupMsg=(f,pl)=>`« ${f.label||f.name} » est déjà importée ${dupWhere(pl)} : je ne l’ajoute pas une deuxième fois.${pl.some(x=>x.t==='pass')?' Pour l’utiliser dans une autre passe, ouvre une de ces passes et touche « ＋ Autre passe ».':''}`;
+const dupMsg=(f,pl)=>`« ${f.label||f.name} » est déjà importée ${dupWhere(pl)} : je ne l’ajoute pas une deuxième fois.${pl.some(x=>x.t==='pass')?' Pour l’utiliser dans une autre passe, ouvre une de ces passes, touche « ⋯ » sous la vidéo, puis « Ajouter à une autre passe ».':''}`;
 function dupGo(pl){const ps=pl.find(x=>x.t==='pass'),ib=pl.find(x=>x.t==='inbox');
   if(ps)return ()=>{if(!$('#gal').hidden)closeGal();openDetail(ps.pid,true)};
   if(ib)return ()=>{show('videos');openGal(ib.id)};return null}
@@ -1109,7 +1113,7 @@ async function saveForm(again){
   if(!name){$('#f-err').hidden=false;$('#edit').scrollTop=0;$('#f-name').focus();return}
   if(form.busy){toast('Patiente, une vidéo est en cours d’envoi.');return}
   const prev=byId.get(form.id),hs=$('#f-hold').value;
-  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:form.start||'',beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:prev?.when||'',links:getLinks(),link:getLinks()[0]||'',combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>exKey(x)===exKey(v)),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
+  const data={name,type:$('#f-type').value.trim(),level:$('#f-level').dataset.val||'travailler',hold:hs==='__new'?$('#f-holdx').value.trim():hs,start:form.start||'',beats:$('#f-beats').dataset.val||'',notes:$('#f-notes').value.replace(/\s+$/,''),place:canonPlace($('#f-place').value,new Set([form.id])),when:form.when||'',whenBy:form.whenBy||'',links:getLinks(),link:getLinks()[0]||'',combos:[...form.combos].filter(x=>x!==form.id&&byId.has(x)),videos:form.videos.map(v=>{const lv=((prev&&prev.videos)||[]).find(x=>exKey(x)===exKey(v)),o={...v};if(lv&&lv.marks)o.marks=lv.marks;if(lv&&lv.ab)o.ab=lv.ab;if(lv&&lv.crop)o.crop=lv.crop;return o}),createdAt:prev?.createdAt||Date.now(),updatedAt:Date.now()};
   const fm=form;jobs.forEach(j=>{if(j.passId===fm.id)j.pname=name});[$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=true);
   const res=await Promise.race([write(fm.id,()=>ref(fm.id).set(data)),new Promise(r=>setTimeout(()=>r('pending'),4000))]);
   [$('#e-save'),$('#e-save2'),$('#e-again')].forEach(b=>b.disabled=false);
@@ -1165,7 +1169,7 @@ function renderStats(){
 async function exportCSV(){
   const d=await (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).catch(()=>null);
   if(!d){toast('Export indisponible dans cette vue.');return}
-  const cols=[['Nom','name'],['Type','type'],['Niveau',p=>lvOf(p.level).l],['Départ (mains)','hold'],['Précisions départ','start'],['Temps',p=>p.beats?beatsLabel(p.beats):''],['Explications','notes'],['Lieu','place'],['S’enchaîne avec',p=>combosOf(p).map(id=>byId.get(id).name).join(' ; ')],['Vidéos',p=>(p.videos||[]).length],['Liens vidéo',p=>linksOf(p).join(' ; ')]];
+  const cols=[['Nom','name'],['Type','type'],['Niveau',p=>lvOf(p.level).l],['Départ (mains)','hold'],['Précisions départ','start'],['Temps',p=>p.beats?beatsLabel(p.beats):''],['Explications','notes'],['Lieu','place'],['Date',p=>whenLabel(p.when)],['S’enchaîne avec',p=>combosOf(p).map(id=>byId.get(id).name).join(' ; ')],['Vidéos',p=>(p.videos||[]).length],['Liens vidéo',p=>linksOf(p).join(' ; ')]];
   const q=s=>{s=String(s??'');return /[";\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const rows=[cols.map(c=>c[0]).join(';'),...[...passes].sort(byName).map(p=>cols.map(([,k])=>q(typeof k==='function'?k(p):p[k])).join(';'))];
   try{await d.save({filename:'passes-wcs.csv',data:'\ufeff'+rows.join('\r\n')})}catch(e){if(!/declin|cancel|dismiss|abort/i.test(e&&e.code||''))toast('Export impossible pour le moment.')}
@@ -1231,14 +1235,41 @@ function markPlaces(boxId){const box=document.getElementById(boxId);if(!box)retu
   box.querySelectorAll('[data-plc]').forEach(b=>{const on=!!k&&placeKey(b.dataset.plc)===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const sm=b.querySelector('small');b.innerHTML=(on?CHK:'')+esc(b.dataset.plc)+' ';b.appendChild(sm)}})}
 /* Ancien champ « Précisions sur le départ » : son texte passe en tête des explications, où il reste modifiable.
    Vaut aussi pour les passes importées d'une ancienne sauvegarde. */
-let startBusy=false;
+let startBusy=false;const sayFree=(m,ms)=>{$('#toast').hidden?toast(m,null,null,ms):setTimeout(()=>sayFree(m,ms),400)};
 async function moveStarts(){
   if(startBusy||!db||!canWrite||!loaded||!$('#edit').hidden)return;const todo=passes.filter(p=>(p.start||'').trim());if(!todo.length)return;
   startBusy=true;
   const res=await Promise.all(todo.map(p=>write(p.id,()=>{const cur=byId.get(p.id),st=((cur&&cur.start)||'').trim();if(!st)return;
     const line=`Départ : ${st}`,n=cur.notes||'';return ref(p.id).update({notes:n.split('\n').includes(line)?n:n.trim()?`${line}\n\n${n}`:line,start:'',updatedAt:Date.now()})})));
   startBusy=false;const ok=res.filter(Boolean).length;
-  if(ok)toast(`Précisions sur le départ déplacées dans « Explications » (${pl(ok,'passe')})`,null,null,6000);
+  if(ok)sayFree(`Précisions sur le départ déplacées dans « Explications » (${pl(ok,'passe')})`,6000);
+}
+/* Date d'apprentissage : when = 'AAAA-MM', ou 'AAAA' si le mois est inconnu. whenBy = 'me' (choisie à la main, jamais modifiée) ou 'auto'.
+   Remplissage : année écrite dans le lieu + mois de tournage de la vidéo ; sans année dans le lieu, date de la vidéo. */
+function setWhen(w){const m=/^(\d{4})(?:-(\d{2}))?$/.exec(w||''),y=m?m[1]:'',now=new Date().getFullYear(),ys=[];for(let i=now;i>=Math.min(2010,+y||now);i--)ys.push(i);if(+y>now)ys.unshift(+y);if(form)form.when=w||'';
+  $('#f-wm').innerHTML='<option value="">Mois</option>'+[...Array(12)].map((_,i)=>{const n=new Date(2025,i,1).toLocaleDateString('fr-FR',{month:'long'});return `<option value="${String(i+1).padStart(2,'0')}">${n[0].toUpperCase()+n.slice(1)}</option>`}).join('');
+  $('#f-wy').innerHTML='<option value="">Année</option>'+ys.map(v=>`<option>${v}</option>`).join('');$('#f-wm').value=(m&&m[2])||'';$('#f-wy').value=y}
+function whenChange(e){if(!form)return;const M=$('#f-wm'),Y=$('#f-wy');
+  if(e.target===M&&M.value&&!Y.value)Y.value=guessWhen({place:$('#f-place').value,videos:form.videos}).slice(0,4)||String(new Date().getFullYear());
+  if(e.target===Y&&!Y.value)M.value='';form.when=Y.value?Y.value+(M.value?'-'+M.value:''):'';form.whenBy='me'}
+const yearsIn=t=>{const o=[];let m;const s=String(t||''),a=/(?:^|\D)(20\d\d)(?!\d)/g,b=/(?:^|\D)20(\d\d)\s*[-–\/]\s*(\d\d)(?!\d)/.exec(s);while((m=a.exec(s))){o.push(+m[1]);a.lastIndex=m.index+m[0].length}if(b&&+b[2]===+b[1]+1)o.push(2000+ +b[2]);return [...new Set(o)].sort((x,y)=>x-y)};
+function vidMonth(v){let r=v.rec;if(!r)for(const p of passes){const x=(p.videos||[]).find(x=>x.id===v.id&&x.rec);if(x){r=x.rec;break}}if(!r){const x=inbox.find(x=>x.id===v.id);r=x&&x.rec}
+  const m=/^\D*(\d\d)\D+(\d\d)\D+(\d\d)\b/.exec(r?dShort(r):/^\d\d\/\d\d\/\d\d \d\dh\d\d/.test(v.custom?v.autoName||'':v.name||'')?(v.custom?v.autoName:v.name):'');return m?{y:2000+ +m[3],m:+m[2],k:(2000+ +m[3])*100+ +m[2]}:null}
+function guessWhen(p){const vs=(p.videos||[]).map(vidMonth).filter(Boolean).sort((a,b)=>a.k-b.k),out=(y,m)=>`${y}-${String(m).padStart(2,'0')}`;
+  let ys=yearsIn(p.place);if(!ys.length&&!p.place)for(const v of p.videos||[]){ys=yearsIn(v.vplace);if(ys.length)break}
+  if(!ys.length)return vs.length?out(vs[0].y,vs[0].m):'';
+  const same=vs.find(v=>ys.includes(v.y));if(same)return out(same.y,same.m);
+  if(!vs.length)return ys.length===1?String(ys[0]):'';
+  const season=ys.length===2&&ys[1]===ys[0]+1;return out(season&&vs[0].m<9?ys[1]:ys[0],vs[0].m)}
+let whenBusy=false,whenRan=false;
+async function fillWhen(){
+  if(whenBusy||!db||!canWrite||!loaded||!passes.length||!$('#edit').hidden)return;
+  const better=p=>{if(!p||p.whenBy==='me'||(p.when&&!(p.whenBy==='auto'&&p.when.length===4)))return '';const w=guessWhen(p);return w.length>(p.when||'').length?w:''};
+  const first=!whenRan;whenRan=true;const todo=passes.filter(better);if(!todo.length)return;
+  whenBusy=true;
+  const res=await Promise.all(todo.map(p=>write(p.id,()=>{const w=better(byId.get(p.id));if(w)return ref(p.id).update({when:w,whenBy:'auto',updatedAt:Date.now()})})));
+  whenBusy=false;const ok=res.filter(Boolean).length,left=passes.filter(p=>!/^\d{4}-\d{2}$/.test(p.when||'')).length;
+  if(ok&&(first||ok>1))sayFree(`Date remplie pour ${pl(ok,'passe')} d’après le lieu et la vidéo.${left?` ${pl(left,'passe')} à compléter à la main.`:''}`,8000);
 }
 let mergeBusy=false;
 async function mergePlaces(){
@@ -1324,7 +1355,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(d.pick){selIds.has(d.pick)?selIds.delete(d.pick):selIds.add(d.pick);renderList();updSel();return}
   if(d.bb!==undefined){bkBeats(d.bb);return}
   if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;box.id==='f-types'?markPlaces(box.id):placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
-$('#f-type').addEventListener('input',()=>markPlaces('f-types'));
+$('#f-type').addEventListener('input',()=>markPlaces('f-types'));$('#f-wm').addEventListener('change',whenChange);$('#f-wy').addEventListener('change',whenChange);
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace();if(e.key==='Escape'&&!$('#vpick').hidden)closePick()});
 
@@ -1479,7 +1510,7 @@ show(location.hash.slice(1));
   db.collection('passes').onSnapshot(s=>{
     passes=s.docs.map(x=>({...x.data(),id:x.id})).filter(p=>p.name);
     byId=new Map(passes.map(p=>[p.id,p]));reindex();live=true;
-    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);setTimeout(lockAllOnce,1200);setTimeout(mergePlaces,1500);setTimeout(moveStarts,1800)}
+    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);setTimeout(lockAllOnce,1200);setTimeout(mergePlaces,1500);setTimeout(moveStarts,1800);setTimeout(fillWhen,2100)}
     renderSoon();
   },e=>{clearTimeout(timer);errored=true;statusMsg='La connexion à tes passes a été interrompue. Rouvre l’appli un peu plus tard.';render()});
   db.collection('soiree').doc('liste').onSnapshot(sn=>{soir=sn.exists?(((sn.data()||{}).ids)||[]):[];if(view==='soiree')renderSoir()},()=>{});
