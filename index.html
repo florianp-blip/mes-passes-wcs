@@ -42,6 +42,7 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);borde
 .crow .ci{flex:none;color:var(--mute);display:inline-flex;gap:8px;font-size:12px;padding-top:2px}.crow .ci span{display:inline-flex;align-items:center;gap:2px}
 .list.compact .ghead{margin:0;padding:14px 14px 6px;border-top:1px solid var(--line);background:var(--soft);font-size:15px}
 .list.compact .ghead:first-child{border-top:0}
+.gsub{display:flex;justify-content:space-between;gap:12px;margin:0;padding:12px 14px 4px;border-top:1px solid var(--line);font-size:13.5px;font-weight:700;color:var(--mute)}.gsub span+span{font-weight:600}.gsub+.crow{border-top:0}#sort2{flex:0 1 auto;min-width:0;max-width:240px;margin-left:auto}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:-2px 2px 10px}
 .legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .ghead{display:flex;justify-content:space-between;gap:12px;margin:18px 4px 2px;font-size:17px}.ghead span+span{color:var(--mute);font-weight:600}.ghead:first-child{margin-top:0}
@@ -246,7 +247,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
       </select>
     </div>
     <div id="active" class="activechips"></div>
-    <div class="resrow"><p id="rescount" class="rescount"></p></div>
+    <div class="resrow"><p id="rescount" class="rescount"></p><select id="sort2" aria-label="Sous-classement"></select></div>
     <div id="legend" class="legend" hidden></div>
     <div id="list" class="list"></div>
   </section>
@@ -453,6 +454,7 @@ let statusMsg='Chargement de tes passes…';
 let selMode=false,selView='passes',vpIds=null;const selIds=new Set(),vSel=new Set();let bk=null;
 const F={q:'',type:new Set(),level:new Set(),hold:new Set(),place:new Set(),beats:new Set(),video:''};
 let sort=load('wcs-sort','name');if(!['name','place','recent','level','hold','when'].includes(sort))sort='name';$('#sort').value=sort;
+let sort2=load('wcs-sort2','');if(!['type','hold','place'].includes(sort2))sort2='';
 
 Object.defineProperty(Element.prototype,'html',{configurable:true,set(h){if(this._h!==h){this._h=h;this.innerHTML=h}}});
 /* ---------- liste ---------- */
@@ -476,21 +478,29 @@ function filtered(){
 }
 const EMPTY=`<div class="empty"><svg class="logo big" viewBox="64 103 384 307" fill="none" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M256 196L336 382L420 196" stroke="var(--acc)"/><path d="M92 196L176 382L256 196" stroke="var(--ink)"/><circle cx="175" cy="146" r="39" fill="var(--ink)"/><circle cx="337" cy="146" r="39" fill="var(--acc)"/></svg><h2>Ton répertoire est vide</h2><p>Ajoute ta première passe : un nom suffit, tu compléteras le type, la vidéo et les explications plus tard.</p><button class="btn" data-new>Ajouter une passe</button></div>`;
 const byKey=(k,a,b)=>(a[k]?0:1)-(b[k]?0:1)||cmpS(a[k]||'',b[k]||'')||byName(a,b);
-function grouped(r,k,fn){const n=new Map();r.forEach(p=>n.set(p[k]||'',(n.get(p[k]||'')||0)+1));let h='',last=null;for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc((k==='when'?whenLabel(t):t)||{type:'Sans type',hold:'Position non précisée',when:'Date non précisée'}[k]||'Lieu non précisé')}</span><span>${n.get(t)}</span></h3>`;last=t}h+=fn(p)}return h}
-function crow(p,gk){const l=lvOf(p.level),nv=(p.videos||[]).length+linksOf(p).length,nc=combosOf(p).length;
-  const meta=[gk!=='type'&&p.type,p.beats&&beatsLabel(p.beats),gk!=='hold'&&p.hold,gk!=='place'&&p.place].filter(Boolean).map(esc).join(' · ');
+const glabel=(k,t)=>(k==='when'?whenLabel(t):t)||{type:'Sans type',hold:'Position non précisée',when:'Date non précisée'}[k]||'Lieu non précisé';
+/* k2 : sous-classement facultatif à l'intérieur de chaque groupe */
+function grouped(r,k,fn,k2){const n=new Map(),inc=x=>n.set(x,(n.get(x)||0)+1),id2=p=>JSON.stringify([p[k]||'',p[k2]||'']);r.forEach(p=>{inc(p[k]||'');if(k2)inc(id2(p))});let h='',last=null,last2=null;
+  for(const p of r){const t=p[k]||'';if(t!==last){h+=`<h3 class="ghead"><span>${esc(glabel(k,t))}</span><span>${n.get(t)}</span></h3>`;last=t;last2=null}
+    if(k2&&id2(p)!==last2){last2=id2(p);h+=`<h4 class="gsub"><span>${esc(glabel(k2,p[k2]||''))}</span><span>${n.get(last2)}</span></h4>`}h+=fn(p)}return h}
+const SUBS=[['type','Puis par type'],['hold','Puis par position main'],['place','Puis par lieu']];
+const mainKey=()=>['place','hold','when'].includes(sort)?sort:'type';
+const cmpG=(k,a,b)=>{const x=a[k]||'',y=b[k]||'';return (x?0:1)-(y?0:1)||(k==='when'?-1:1)*(cmpS(x,y)||(x<y?-1:x>y?1:0))};
+function renderSub(){const gk=mainKey(),k2=sort2!==gk?sort2:'',el=$('#sort2');el.html='<option value="">Sans sous-classement</option>'+SUBS.filter(([k])=>k!==gk).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');el.value=k2;el.hidden=!passes.length;el.classList.toggle('on',!!k2);return k2}
+function crow(p,gk,k2){const no=k=>k===gk||k===k2;const l=lvOf(p.level),nv=(p.videos||[]).length+linksOf(p).length,nc=combosOf(p).length;
+  const meta=[!no('type')&&p.type,p.beats&&beatsLabel(p.beats),!no('hold')&&p.hold,!no('place')&&p.place].filter(Boolean).map(esc).join(' · ');
   const pk=selMode&&selIds.has(p.id);
   return `<button class="crow${pk?' picked':''}" ${selMode?`data-pick="${esc(p.id)}" aria-pressed="${pk}"`:`data-open="${esc(p.id)}"`}>${selMode?`<span class="ck">${pk?'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':''}</span>`:`<span class="cdot" style="background:${l.c}"></span>`}<span class="cb"><span class="cn">${esc(p.name)}</span>${meta?`<span class="cm">${meta}</span>`:''}</span>${nv||nc?`<span class="ci">${nv?`<span>${PLAY}${nv>1?nv:''}</span>`:''}${nc?`<span>${LINK}${nc}</span>`:''}</span>`:''}</button>`}
 function renderList(){
   const el=$('#list');
   renderActive();
+  const gk=mainKey(),k2=renderSub();
   $('#legend').hidden=!passes.length;el.classList.remove('compact');
   if(!passes.length){$('#rescount').textContent='';el.html=loaded&&!errored?(canWrite?EMPTY:'<p class="hint">Aucune passe enregistrée.</p>'):`<p class="hint">${esc(statusMsg)}</p>`;return}
   const r=filtered(),filt=activeCount()||F.q.trim();
   $('#rescount').textContent=filt?`${r.length} sur ${pl(passes.length,'passe')}`:pl(passes.length,'passe');
   el.classList.toggle('compact',r.length>0);
-  const gk=['place','hold','when'].includes(sort)?sort:'type',dir=gk==='when'?-1:1;
-  el.html=!r.length?'':grouped([...r].sort((a,b)=>(a[gk]?0:1)-(b[gk]?0:1)||dir*cmpS(a[gk]||'',b[gk]||'')),gk,p=>crow(p,gk));
+  el.html=!r.length?'':grouped([...r].sort((a,b)=>cmpG(gk,a,b)||(k2?cmpG(k2,a,b):0)),gk,p=>crow(p,gk,k2),k2);
   if(!r.length)el.html=`<div class="none"><p>Aucune passe ne correspond.</p><button class="btn ghost sm" data-clear>Effacer la recherche et les filtres</button></div>`;
 }
 function renderActive(){
@@ -1476,6 +1486,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)
 
 /* ---------- événements ---------- */
 let lq=0;$('#q').addEventListener('input',e=>{F.q=e.target.value;if(!lq)lq=requestAnimationFrame(()=>{lq=0;renderList()})});
+$('#sort2').addEventListener('change',e=>{sort2=e.target.value;store('wcs-sort2',sort2);renderList()});
 $('#sort').addEventListener('change',e=>{sort=e.target.value;store('wcs-sort',sort);renderList()});
 $('#legend').innerHTML=LV.map(l=>`<span><i style="background:${l.c}"></i>${l.s}</span>`).join('')+`<span>${PLAY} vidéo</span><span>${LINK} enchaînements</span>`;
 const MODES={auto:['Automatique (suit l’iPhone)','<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'],dark:['Mode sombre','<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'],light:['Mode clair','<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>']};
