@@ -304,7 +304,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   <div class="shead"><button class="hbtn" id="e-cancel">Annuler</button><span id="e-title" class="stitle">Nouvelle passe</span><button class="hbtn acc" id="e-save">Enregistrer</button></div>
   <form id="eform" class="sbody wrap" novalidate>
     <label class="fld"><span>Nom de la passe *</span><textarea id="f-name" class="nameta" rows="1" maxlength="300" autocomplete="off" enterkeyhint="done"></textarea><em id="f-err" class="err" hidden>Donne un nom à la passe.</em></label>
-    <label class="fld"><span>Type de passe</span><input id="f-type" list="dl-type" autocomplete="off" placeholder="Sugar push, Whip, Left side pass…"></label>
+    <div class="fld"><label for="f-type" class="flab">Type de passe</label><input id="f-type" list="dl-type" autocomplete="off" placeholder="Sugar push, Whip, Left side pass…"><div class="chips plcs" id="f-types" data-for="f-type"></div></div>
     <fieldset class="fld"><legend>Niveau de maîtrise</legend><div class="seg" id="f-level"></div></fieldset>
     <label class="fld"><span>Départ : position des mains</span><select id="f-hold"></select></label>
     <label class="fld" id="f-holdxw" hidden><span>Autre position de départ</span><input id="f-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
@@ -645,7 +645,7 @@ function dupPass(id){
   $('#f-name').value=`${p.name} (copie)`;$('#f-type').value=p.type||'';$('#f-start').value=p.start||'';$('#f-notes').value=p.notes||'';$('#f-place').value=p.place||'';setLinks(linksOf(p));
   setSeg('f-level',p.level||'travailler');setSeg('f-beats',p.beats||'');fillHold(p.hold);
   form.combos=new Set((p.combos||[]).filter(x=>byId.has(x)));form.videos=(p.videos||[]).map(v=>JSON.parse(JSON.stringify(v)));
-  renderFormVids();renderPick();markPlaces('f-places');$('#e-again').hidden=true;fitName();const i=$('#f-name');i.focus();i.select();
+  renderFormVids();renderPick();markPlaces('f-places');markPlaces('f-types');$('#e-again').hidden=true;fitName();const i=$('#f-name');i.focus();i.select();
 }
 function openEdit(id){
   if(!db||!canWrite)return;
@@ -658,7 +658,7 @@ function openEdit(id){
   setSeg('f-level',p?.level||'travailler');setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
   $('#f-err').hidden=true;$('#e-again').hidden=!form.isNew;upMsg('');
   $('#f-addvid').hidden=!assets;$('#f-vidhint').textContent=assets?'Depuis ta pellicule ou en filmant. Au-delà de 100 Mo, l’appli la compresse en arrière-plan : tu peux enregistrer et continuer à utiliser l’appli, tant qu’elle reste ouverte. Une vidéo de Google Photos doit d’abord être enregistrée sur ton iPhone ; sinon, colle son lien de partage ci-dessous.':'L’ajout de vidéos n’est pas disponible dans cette vue ; tu peux coller un lien.';
-  renderFormVids();renderPick();placeChips('f-places');
+  renderFormVids();renderPick();placeChips('f-places');typeChips();
   $('#edit').hidden=false;$('#edit').scrollTop=0;lock();fitName();
 }
 function hideEdit(){$('#edit').hidden=true;lock()}
@@ -1224,6 +1224,10 @@ const CHK='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="c
 function placeChips(boxId){const box=document.getElementById(boxId);if(!box)return;const cnt=new Map();passes.forEach(p=>{if(p.place){const k=placeKey(p.place);cnt.set(k,(cnt.get(k)||0)+1)}});
   const list=[...new Set(placeCanon().values())].sort((a,b)=>(cnt.get(placeKey(b))||0)-(cnt.get(placeKey(a))||0)||cmpS(a,b));
   box.innerHTML=list.map(v=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${cnt.get(placeKey(v))||''}</small></button>`).join('');markPlaces(boxId)}
+/* Types déjà utilisés, du plus fréquent au moins fréquent : même présentation que les lieux. */
+function typeChips(){const g=new Map();passes.forEach(p=>{const v=(p.type||'').replace(/\s+/g,' ').trim(),k=placeKey(v);if(!k)return;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(v)});
+  const list=[...g.values()].map(a=>[placeSpell(a),a.length]).sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]));
+  $('#f-types').innerHTML=list.map(([v,n])=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${n}</small></button>`).join('');markPlaces('f-types')}
 function markPlaces(boxId){const box=document.getElementById(boxId);if(!box)return;const k=placeKey(document.getElementById(box.dataset.for).value);
   box.querySelectorAll('[data-plc]').forEach(b=>{const on=!!k&&placeKey(b.dataset.plc)===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const sm=b.querySelector('small');b.innerHTML=(on?CHK:'')+esc(b.dataset.plc)+' ';b.appendChild(sm)}})}
 let mergeBusy=false;
@@ -1309,7 +1313,8 @@ $('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
   if(d.pick){selIds.has(d.pick)?selIds.delete(d.pick):selIds.add(d.pick);renderList();updSel();return}
   if(d.bb!==undefined){bkBeats(d.bb);return}
-  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
+  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;box.id==='f-types'?markPlaces(box.id):placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
+$('#f-type').addEventListener('input',()=>markPlaces('f-types'));
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace();if(e.key==='Escape'&&!$('#vpick').hidden)closePick()});
 
