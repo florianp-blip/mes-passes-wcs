@@ -305,7 +305,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   <form id="eform" class="sbody wrap" novalidate>
     <label class="fld"><span>Nom de la passe *</span><textarea id="f-name" class="nameta" rows="1" maxlength="300" autocomplete="off" enterkeyhint="done"></textarea><em id="f-err" class="err" hidden>Donne un nom à la passe.</em></label>
     <div class="fld"><label for="f-type" class="flab">Type de passe</label><input id="f-type" list="dl-type" autocomplete="off" placeholder="Sugar push, Whip, Left side pass…"><div class="chips plcs" id="f-types" data-for="f-type"></div></div>
-    <fieldset class="fld"><legend>Niveau de maîtrise</legend><div class="seg" id="f-level"></div></fieldset>
+    <fieldset class="fld" id="f-levelw"><legend>Niveau de maîtrise</legend><div class="seg" id="f-level"></div></fieldset>
     <label class="fld"><span>Départ : position des mains</span><select id="f-hold"></select></label>
     <label class="fld" id="f-holdxw" hidden><span>Autre position de départ</span><input id="f-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
     <label class="fld"><span>Précisions sur le départ</span><input id="f-start" autocomplete="off" placeholder="Ex. après un sugar push, démarre sur le 1"></label>
@@ -655,7 +655,7 @@ function openEdit(id){
   $('#e-title').textContent=p?'Modifier la passe':'Nouvelle passe';
   $('#f-name').value=p?.name||'';$('#f-type').value=p?.type||'';$('#f-start').value=p?.start||'';$('#f-notes').value=p?.notes||'';
   $('#f-place').value=p?.place||'';setLinks(p?linksOf(p):[]);$('#f-cq').value='';
-  setSeg('f-level',p?.level||'travailler');setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
+  setSeg('f-level',p?.level||'travailler');$('#f-levelw').hidden=!!p;setSeg('f-beats',p?.beats||'');fillHold(p?.hold);
   $('#f-err').hidden=true;$('#e-again').hidden=!form.isNew;upMsg('');
   $('#f-addvid').hidden=!assets;$('#f-vidhint').textContent=assets?'Depuis ta pellicule ou en filmant. Au-delà de 100 Mo, l’appli la compresse en arrière-plan : tu peux enregistrer et continuer à utiliser l’appli, tant qu’elle reste ouverte. Une vidéo de Google Photos doit d’abord être enregistrée sur ton iPhone ; sinon, colle son lien de partage ci-dessous.':'L’ajout de vidéos n’est pas disponible dans cette vue ; tu peux coller un lien.';
   renderFormVids();renderPick();placeChips('f-places');typeChips();
