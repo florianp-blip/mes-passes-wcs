@@ -1229,6 +1229,17 @@ function typeChips(){const g=new Map();passes.forEach(p=>{const v=(p.type||'').r
   $('#f-types').innerHTML=list.map(([v,n])=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${n}</small></button>`).join('');markPlaces('f-types')}
 function markPlaces(boxId){const box=document.getElementById(boxId);if(!box)return;const k=placeKey(document.getElementById(box.dataset.for).value);
   box.querySelectorAll('[data-plc]').forEach(b=>{const on=!!k&&placeKey(b.dataset.plc)===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const sm=b.querySelector('small');b.innerHTML=(on?CHK:'')+esc(b.dataset.plc)+' ';b.appendChild(sm)}})}
+/* Ancien champ « Précisions sur le départ » : son texte passe en tête des explications, où il reste modifiable.
+   Vaut aussi pour les passes importées d'une ancienne sauvegarde. */
+let startBusy=false;
+async function moveStarts(){
+  if(startBusy||!db||!canWrite||!loaded||!$('#edit').hidden)return;const todo=passes.filter(p=>(p.start||'').trim());if(!todo.length)return;
+  startBusy=true;
+  const res=await Promise.all(todo.map(p=>write(p.id,()=>{const cur=byId.get(p.id),st=((cur&&cur.start)||'').trim();if(!st)return;
+    const line=`Départ : ${st}`,n=cur.notes||'';return ref(p.id).update({notes:n.split('\n').includes(line)?n:n.trim()?`${line}\n\n${n}`:line,start:'',updatedAt:Date.now()})})));
+  startBusy=false;const ok=res.filter(Boolean).length;
+  if(ok)toast(`Précisions sur le départ déplacées dans « Explications » (${pl(ok,'passe')})`,null,null,6000);
+}
 let mergeBusy=false;
 async function mergePlaces(){
   if(mergeBusy||!db||!canWrite||!loaded)return;const m=placeCanon(),todo=passes.filter(p=>p.place&&m.get(placeKey(p.place))!==p.place);if(!todo.length)return;
@@ -1468,7 +1479,7 @@ show(location.hash.slice(1));
   db.collection('passes').onSnapshot(s=>{
     passes=s.docs.map(x=>({...x.data(),id:x.id})).filter(p=>p.name);
     byId=new Map(passes.map(p=>[p.id,p]));reindex();live=true;
-    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);setTimeout(lockAllOnce,1200);setTimeout(mergePlaces,1500)}
+    if(!s.metadata.fromCache){loaded=true;slow=false;clearTimeout(timer);setTimeout(lockAllOnce,1200);setTimeout(mergePlaces,1500);setTimeout(moveStarts,1800)}
     renderSoon();
   },e=>{clearTimeout(timer);errored=true;statusMsg='La connexion à tes passes a été interrompue. Rouvre l’appli un peu plus tard.';render()});
   db.collection('soiree').doc('liste').onSnapshot(sn=>{soir=sn.exists?(((sn.data()||{}).ids)||[]):[];if(view==='soiree')renderSoir()},()=>{});
