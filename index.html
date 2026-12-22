@@ -356,17 +356,19 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 <div id="bk" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="bk-title">
   <div class="shead"><button class="hbtn" id="bk-back">‹ Retour</button><span id="bk-title" class="stitle">Sauvegarde et stockage</span><span style="width:60px"></span></div>
   <div class="sbody wrap">
+    <div class="bkcard" id="bk-retry" hidden><b>As-tu bien le fichier ?</b><span id="bk-retryt"></span><button class="btn sm" id="bk-resplit">Recommencer en fichiers plus petits</button><button class="btn ghost sm" id="bk-ok">Je l’ai bien dans Fichiers</button></div>
     <div class="bkcard" id="bk-install" hidden><b>Installe l’appli sur ton écran d’accueil</b><span>Dans Safari, touche le bouton Partager puis « Sur l’écran d’accueil », et ouvre ensuite l’appli depuis son icône. C’est là que tes passes et tes vidéos sont gardées durablement ; dans Safari, elles peuvent être effacées.</span></div>
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>
     <section class="st"><h3>Sauvegarder</h3>
-      <p class="hint">Tes passes et tes vidéos ne sont que sur ce téléphone. Crée une sauvegarde de temps en temps et range-la dans Fichiers ou iCloud Drive : elle te permet de tout récupérer sur un autre appareil.</p>
+      <p class="hint">Tes passes et tes vidéos ne sont que sur ce téléphone. Crée une sauvegarde de temps en temps et range-la dans iCloud Drive : elle tient dans un seul fichier et te permet de tout récupérer, y compris sur un autre appareil.</p>
       <p id="bk-last" class="hint"></p>
       <button class="btn wide" id="bk-make">Créer une sauvegarde</button>
       <div id="bk-prog" class="pbar" hidden><i></i></div><p id="bk-msg" class="upmsg" hidden></p>
       <div id="bk-parts" class="zparts"></div>
+      <button class="linkbtn" id="bk-split" hidden style="margin-top:6px">Ça n’aboutit pas ? Découper le fichier</button>
     </section>
     <section class="st"><h3>Importer une sauvegarde</h3>
-      <p class="hint">Choisis le ou les fichiers de sauvegarde (.zip) : ceux créés ici, ou ceux exportés depuis la version Claude de l’appli. Si la sauvegarde est en plusieurs parties, sélectionne-les toutes en même temps. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
+      <p class="hint">Choisis ton fichier de sauvegarde (.zip). Si tu as une ancienne sauvegarde en plusieurs parties, sélectionne-les toutes en même temps. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
       <label class="btn ghost wide"><input type="file" id="bk-file" class="vh-in" accept=".zip,application/zip" multiple>Importer une sauvegarde</label>
       <div id="bk-iprog" class="pbar" hidden><i></i></div><p id="bk-imsg" class="upmsg" hidden></p>
     </section>

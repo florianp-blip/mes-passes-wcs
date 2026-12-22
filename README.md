@@ -14,7 +14,7 @@ L’appli fonctionne entièrement sur le téléphone, sans connexion. Les passes
 
 Le bouton en forme de boîte, en haut à droite, ouvre « Sauvegarde et stockage ». Il permet de :
 
-- créer une sauvegarde `.zip` (passes et vidéos), à ranger dans Fichiers ou iCloud Drive ;
+- créer une sauvegarde `.zip` (passes et vidéos, en un seul fichier), à ranger dans Fichiers ou iCloud Drive ; si le fichier est trop gros pour la mémoire de l’iPhone, l’appli propose de le découper ;
 - importer une sauvegarde, y compris celle exportée depuis la version Claude de l’appli.
 
 ## Fichiers

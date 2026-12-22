@@ -143,9 +143,11 @@
     for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => v && v.id && s.add(v.id));
     return [...s].filter(id => /^[A-Za-z0-9_-]{8,64}$/.test(id));
   }
-  // Sauvegarde découpée en parties d'environ 100 Mo : chaque partie contient toute la liste et une partie des vidéos.
-  const PARTB = 100 * 1048576;
-  async function exportBackup(onp) {
+  // Sauvegarde en un seul fichier. Au-delà de `max` octets (limite de l'iPhone trouvée à l'usage, 2 Go au plus),
+  // elle est découpée : chaque fichier contient alors toute la liste et une partie des vidéos.
+  const HARDMAX = 2 * 1073741824;
+  async function exportBackup(onp, max) {
+    max = Math.min(HARDMAX, max > 0 ? max : HARDMAX);
     await ready;
     const cols = {};
     for (const [c, m] of Object.entries(M)) { const o = {}; for (const r of m.values()) if (r.data) o[r.id] = r.data; if (Object.keys(o).length) cols[c] = o; }
@@ -156,7 +158,7 @@
       vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` });
     }
     const groups = []; let g = null;
-    for (const v of vids) { if (!g || (g.size + v.blob.size > PARTB && g.vids.length)) { g = { vids: [], size: 0 }; groups.push(g); } g.vids.push(v); g.size += v.blob.size; }
+    for (const v of vids) { if (!g || (g.size + v.blob.size > max && g.vids.length)) { g = { vids: [], size: 0 }; groups.push(g); } g.vids.push(v); g.size += v.blob.size; }
     if (!groups.length) groups.push({ vids: [], size: 0 });
     const stamp = new Date().toISOString(), n = groups.length, total = vids.reduce((a, v) => a + v.blob.size, 0) || 1, parts = [];
     let before = 0;
