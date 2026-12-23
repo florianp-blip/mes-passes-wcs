@@ -16,8 +16,9 @@
     ['whlong', 'Whip prolongé', 'ou interrompu', [['Prolongés', 'Extended Whip, Walkback Whip, Rock Whip, Double Tummy Whip, Spring Whip'], ['Interrompus', 'Half Whip, Surprise Whip, Whip Freeze, Catch and Return, Whip Pullback*']]],
     ['wrap', 'Enroulé', 'la follower s’enroule dans tes bras, puis repart', [['', 'Basket Whip (Cradle, Locked, Cuddle), Wrapped Whip, Wrap In – Wrap Out, Wrapping Side Pass*']]],
     ['b2b', 'Back to back', 'partenaires dos à dos', []],
+    ['dip', 'Tombé', 'dips et drops', [['', 'Free Spin Dip']]],
     ['follow', 'Initiative follow', 'la follower propose ou mène', [['', 'Role-Reversed Sugar Push']]],
-    ['spec', 'Figure spéciale', 'ce qui n’entre pas ailleurs', [['Le leader tourne aussi', 'Man’s Underarm Turn, Alternating Underarm Turn, Waist Drag'], ['Rotations longues', 'Rolling Turn, Barrel Roll*, Telespin*'], ['Autres', 'Lariat, Free Spin Dip']]]
+    ['spec', 'Figure spéciale', 'ce qui n’entre pas ailleurs', [['Le leader tourne aussi', 'Man’s Underarm Turn, Alternating Underarm Turn, Waist Drag'], ['Rotations longues', 'Rolling Turn, Barrel Roll*, Telespin*'], ['Autres', 'Lariat']]]
   ];
   const LAB = Object.fromEntries(T.map(t => [t[0], t[1]]));
 
@@ -26,7 +27,7 @@
     ['whip', /\bwhips?\b|\bbasket|\bcradle|\bcuddle|\btexas|\bapache|\bhammerlock|\btummy|\bmatador|\btitanic|\bdishrag|\bwalk ?-?back|\bcatch and (return|release)/],
     ['dep', /\bstarter|\bthrow ?-?outs?\b|\bsend ?-?outs?\b|\bslingshot|^departs?\b/],
     ['tuck', /\btucks?\b/],
-    ['spec', /\bbarrel|\btelespin|\brolling turn|\blariat|\bdips?\b|\bwaist drag|\bman.?s underarm|\balternating underarm/],
+    ['spec', /\bbarrel|\btelespin|\brolling turn|\blariat|\bwaist drag|\bman.?s underarm|\balternating underarm/],
     ['push', /\bsugar\b|\bpush(es)?\b/],
     ['left', /\bleft side\b|\bleft pass|\bpasse?s? (a )?gauche|\bcote gauche|\bcut ?-?off|\binside turn|\btour interieur|\blsp\b|\bwrapping side/],
     ['right', /\bright side\b|\bright pass|\bpasse?s? (a )?droite|\bcote droit|\bunder ?-?arm|\bsous le bras|\brsp\b|\brolling off/]
@@ -34,6 +35,9 @@
   const B2B = /\bback ?-?(to|2) ?-?back|\bb2b\b|\bdos ?-?a ?-?dos\b/;   // prime sur le type actuel : un whip dos à dos va ici
   const INI = /\binitiative|\brole ?-?revers|\binversion des roles|\bfollow(er|euse)?s? (qui )?(initie|propose|decide|mene|guide)/;   // prime aussi
   const WRAP = /\bbasket|\bcradle|\bcuddle|\bsweetheart|\blocked whip|\bwrap|\benroul|\beventail|\bdans (les|mes|tes|ses) bras/;   // prime aussi
+  const DIP = /\btombee?s?\b|\bdips?\b|\bdrops?\b/;
+  // Catégories reconnues avant le type actuel, dans cet ordre
+  const TOP = [['follow', INI], ['dip', DIP], ['b2b', B2B], ['wrap', WRAP]], tops = t => TOP.filter(([, r]) => r.test(t)).map(([k]) => k);
   const fams = t => FAM.filter(([, r]) => r.test(t)).map(([k]) => k);
   function whipKind(t, p) {
     if (/\breverse|\binverse|\bleft side whip|\bwhip (a )?gauche/.test(t)) return ['rev'];
@@ -47,12 +51,11 @@
   function guess(p) {                       // -> { k, why } ; why = raison de vérifier
     const n = t2(p.name).trim(), t = t2(p.type).trim(), nf = fams(n), tf = fams(t)[0];
     let k = null, why = '';
-    const b2b = B2B.test(n) || B2B.test(t);
-    if (INI.test(n) || INI.test(t)) { k = 'follow'; if (b2b) why = `le nom évoque aussi « ${LAB.b2b} »`; }
-    else if (b2b) k = 'b2b';
-    else if (WRAP.test(n) || WRAP.test(t)) {
-      k = 'wrap';
-      const w = (tf === 'whip' || nf.includes('whip')) && whipKind(n + ' ' + t, p)[0];
+    const top = tops(n + ' ' + t);
+    if (top.length) {
+      k = top[0];
+      if (top[1]) why = `le nom évoque aussi « ${LAB[top[1]]} »`;
+      const w = k === 'wrap' && (tf === 'whip' || nf.includes('whip')) && whipKind(n + ' ' + t, p)[0];
       if (w === 'rev' || w === 'whlong') why = `le nom ou la durée évoque aussi « ${LAB[w]} »`;
     }
     else if (/\b(sugar|same side) tuck/.test(n)) k = 'tuck';
@@ -63,7 +66,7 @@
         else why = `le nom évoque plutôt « ${LAB[nf[0]]} »`;
       }
     } else if (nf.length) { k = nf[0]; if (nf.length > 1) why = `le nom évoque aussi « ${LAB[nf[1]]} »`; }
-    else { const nt = t2(p.notes), xf = INI.test(nt) ? ['follow'] : B2B.test(nt) ? ['b2b'] : WRAP.test(nt) ? ['wrap'] : fams(nt); if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
+    else { const nt = t2(p.notes), xf = [...tops(nt), ...fams(nt)]; if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
     if (k === 'whip') { const [k2, w2] = whipKind(n + ' ' + t, p); k = k2; why = why || w2 || ''; }
     return { k, why };
   }
