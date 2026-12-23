@@ -6,14 +6,15 @@
   const $ = s => document.querySelector(s);
   const T = [
     ['dep', 'Départ', 'starter step, throw out', [['', 'Starter Step, Rotating Starter Step, Throwout, Slingshot Throwout, Sendout']]],
-    ['push', 'Sugar push', '6 temps, retour au même bout', [['', 'Sugar Push (Push Break), Goofy Hand Sugar Push, Sunburst Sugar Push, Sugar Push Syncopation, Scoop Sugar Push, Sugar Bump, Wrap In – Wrap Out']]],
+    ['push', 'Sugar push', '6 temps, retour au même bout', [['', 'Sugar Push (Push Break), Goofy Hand Sugar Push, Sunburst Sugar Push, Sugar Push Syncopation, Scoop Sugar Push, Sugar Bump']]],
     ['tuck', 'Tuck', '6 temps, élan inverse puis tour', [['', 'Sugar Tuck (Same Side Tuck), Tuck Turn (Tuck Pass), Tuck from Closed Position, Tuck and Spin, Blind Side Tuck, Shadow Tuck and Spin']]],
-    ['left', 'Left side pass', '6 temps, passe à gauche', [['', 'Left Side Pass, Inside Turn, Left Spinning Side Pass, Cutoff*, Wrapping Side Pass*']]],
+    ['left', 'Left side pass', '6 temps, passe à gauche', [['', 'Left Side Pass, Inside Turn, Left Spinning Side Pass, Cutoff*']]],
     ['right', 'Right side pass', '6 temps, underarm turn compris', [['', 'Right Side Pass, Underarm Turn (Underarm Pass), Right-to-Right Side Pass, Rolling Off The Back Pass*']]],
     ['whip', 'Whip', 'de base et avec tour', [['Sans tour', 'Whip, Closed Whip'], ['Tour à l’entrée', 'Inside Whip, Outside Whip, Free Spin Whip (Flip to Whip), Outside Walking Whip*'], ['Tour à la sortie', 'Whip Inside Turn, Whip Outside Turn, Whip Free Spin']]],
-    ['whpos', 'Whip en position', 'basket, tummy, Texas Tommy…', [['Enroulés', 'Basket Whip (Cradle, Locked, Cuddle), Wrapped Whip'], ['Mains croisées ou deux mains', 'Straight Whip, Head Loop Whip, Windows Whip, Matador Whip, Hammerlock Whip, Shadow Whip (Titanic), Tunnel Whip, Dishrag Whip'], ['Main dans le dos', 'Texas Tommy (Apache Whip), Whip with Hand Change Behind the Back'], ['Contact dos ou hanche', 'Tummy Whip, Side Whip, Back Whip']]],
+    ['whpos', 'Whip en position', 'tummy, hammerlock, Texas Tommy…', [['Mains croisées ou deux mains', 'Straight Whip, Head Loop Whip, Windows Whip, Matador Whip, Hammerlock Whip, Shadow Whip (Titanic), Tunnel Whip, Dishrag Whip'], ['Main dans le dos', 'Texas Tommy (Apache Whip), Whip with Hand Change Behind the Back'], ['Contact dos ou hanche', 'Tummy Whip, Side Whip, Back Whip']]],
     ['rev', 'Reverse whip', 'whip côté gauche', [['', 'Reverse Whip, Folded Reverse Whip, Reverse Whip with a Surprise Ending']]],
     ['whlong', 'Whip prolongé', 'ou interrompu', [['Prolongés', 'Extended Whip, Walkback Whip, Rock Whip, Double Tummy Whip, Spring Whip'], ['Interrompus', 'Half Whip, Surprise Whip, Whip Freeze, Catch and Return, Whip Pullback*']]],
+    ['wrap', 'Enroulé', 'la follower s’enroule dans tes bras, puis repart', [['', 'Basket Whip (Cradle, Locked, Cuddle), Wrapped Whip, Wrap In – Wrap Out, Wrapping Side Pass*']]],
     ['b2b', 'Back to back', 'partenaires dos à dos', []],
     ['follow', 'Initiative follow', 'la follower propose ou mène', [['', 'Role-Reversed Sugar Push']]],
     ['spec', 'Figure spéciale', 'ce qui n’entre pas ailleurs', [['Le leader tourne aussi', 'Man’s Underarm Turn, Alternating Underarm Turn, Waist Drag'], ['Rotations longues', 'Rolling Turn, Barrel Roll*, Telespin*'], ['Autres', 'Lariat, Free Spin Dip']]]
@@ -32,11 +33,12 @@
   ];
   const B2B = /\bback ?-?(to|2) ?-?back|\bb2b\b|\bdos ?-?a ?-?dos\b/;   // prime sur le type actuel : un whip dos à dos va ici
   const INI = /\binitiative|\brole ?-?revers|\binversion des roles|\bfollow(er|euse)?s? (qui )?(initie|propose|decide|mene|guide)/;   // prime aussi
+  const WRAP = /\bbasket|\bcradle|\bcuddle|\bsweetheart|\blocked whip|\bwrap|\benroul|\beventail|\bdans (les|mes|tes|ses) bras/;   // prime aussi
   const fams = t => FAM.filter(([, r]) => r.test(t)).map(([k]) => k);
   function whipKind(t, p) {
     if (/\breverse|\binverse|\bleft side whip|\bwhip (a )?gauche/.test(t)) return ['rev'];
     if (/\bextended|\bextension|\bprolong|\ballong|\betendu|\bwalk ?-?back|\brock\b|\bdouble tummy|\bspring|\bhalf\b|\bdemi ?-?whip|\bsurprise|\bfreeze|\bstop|\bpause|\bcatch and|\bpull ?-?back|\binterromp/.test(t)) return ['whlong'];
-    if (/\bbasket|\bcradle|\bcuddle|\blocked|\bwrap|\benroul|\btunnel|\bwindows?\b|\bhammerlock|\bmatador|\bshadow|\btitanic|\bdishrag|\btummy|\bventre|\bhanche|\btexas|\bapache|\bstraight|\bhead ?-?loop|\bside whip|\bback\b|\bdos\b|\bcrois|\bcross/.test(t)) return ['whpos'];
+    if (/\btunnel|\bwindows?\b|\bhammerlock|\bmatador|\bshadow|\btitanic|\bdishrag|\btummy|\bventre|\bhanche|\btexas|\bapache|\bstraight|\bhead ?-?loop|\bside whip|\bback\b|\bdos\b|\bcrois|\bcross/.test(t)) return ['whpos'];
     if (p.beats === '10' || p.beats === '12') return ['whlong', `il est noté en ${p.beats} temps`];
     if (/crois/.test(t2(p.hold)) && /deux mains/.test(t2(p.hold))) return ['whpos', 'il part mains croisées'];
     return ['whip'];
@@ -48,6 +50,11 @@
     const b2b = B2B.test(n) || B2B.test(t);
     if (INI.test(n) || INI.test(t)) { k = 'follow'; if (b2b) why = `le nom évoque aussi « ${LAB.b2b} »`; }
     else if (b2b) k = 'b2b';
+    else if (WRAP.test(n) || WRAP.test(t)) {
+      k = 'wrap';
+      const w = (tf === 'whip' || nf.includes('whip')) && whipKind(n + ' ' + t, p)[0];
+      if (w === 'rev' || w === 'whlong') why = `le nom ou la durée évoque aussi « ${LAB[w]} »`;
+    }
     else if (/\b(sugar|same side) tuck/.test(n)) k = 'tuck';
     else if (tf) {
       k = tf;
@@ -56,7 +63,7 @@
         else why = `le nom évoque plutôt « ${LAB[nf[0]]} »`;
       }
     } else if (nf.length) { k = nf[0]; if (nf.length > 1) why = `le nom évoque aussi « ${LAB[nf[1]]} »`; }
-    else { const nt = t2(p.notes), xf = INI.test(nt) ? ['follow'] : B2B.test(nt) ? ['b2b'] : fams(nt); if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
+    else { const nt = t2(p.notes), xf = INI.test(nt) ? ['follow'] : B2B.test(nt) ? ['b2b'] : WRAP.test(nt) ? ['wrap'] : fams(nt); if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
     if (k === 'whip') { const [k2, w2] = whipKind(n + ' ' + t, p); k = k2; why = why || w2 || ''; }
     return { k, why };
   }
