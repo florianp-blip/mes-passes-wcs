@@ -163,7 +163,7 @@ button.bar{cursor:pointer}
 .bn{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .stack3{display:flex;height:24px;border-radius:99px;overflow:hidden;background:var(--soft);margin:4px 0 10px}
 @media(max-width:420px){.bar{grid-template-columns:minmax(0,9em) minmax(0,1fr) 2em}}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(8px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
 .tabs a{display:grid;justify-items:center;align-content:center;gap:2px;min-height:54px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:700}
 .tabs a.on{color:var(--acc)}.tabs a{position:relative}.tbadge{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--acc);color:var(--accink);font-size:11px;font-weight:700;display:grid;place-items:center}
 .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:8px 0 22px}
@@ -212,10 +212,6 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 .xpsp{width:70px}.xpv{position:relative;display:grid;place-items:center;min-height:160px;border-radius:16px;overflow:hidden;background:#000}.xpv canvas,.xpv .res{position:relative;z-index:1;display:block;max-width:100%;max-height:54vh}.xpv .src{position:absolute;inset:0;width:100%;height:100%;opacity:.02;pointer-events:none}.xp2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.xpf{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:16px}.whenrow{display:grid;grid-template-columns:3fr 2fr;gap:8px}.flab{font-weight:700;font-size:14px;color:var(--mute)}.plcs{margin-top:4px}.plcs:empty{display:none}.plcs .chip svg{margin-left:-4px}
 .bknow{margin:-2px 0 8px;font-size:13px;color:var(--mute)}
 .maj{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:calc(100% - 24px);max-width:756px;margin:12px auto 0;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45);font-size:15px;font-weight:600}.maj span{flex:1}.maj .btn{flex:none;min-height:44px}
-/* onglet provisoire */
-#v-types .cld{display:block;margin:0;font-size:13px;font-weight:400;font-family:-apple-system,"Segoe UI",sans-serif;color:var(--mute)}#v-types .clw{color:var(--lv2)}#v-types .resrow .chip{flex:none;white-space:nowrap}
-.clact{flex:none;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:8px 12px 8px 0}.clb{position:relative;display:grid;place-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.clb select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}.clb:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-.clcard{margin:12px 0;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px}.clcard h3{margin:0;font-size:18px}.clcard h4{margin:12px 0 0;font-size:14px;color:var(--mute)}.clcard ul{margin:6px 0 0;padding-left:18px}.clcard li{margin:3px 0;font-size:15px;line-height:1.35}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px);font-size:15px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
 .toast button{flex:none;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
 .topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}@media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
@@ -284,14 +280,6 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <div id="s-body"></div>
     <button id="b-export" class="btn ghost wide" hidden>Exporter mes passes (CSV)</button>
   </section>
-
-  <!-- onglet provisoire (classement.js) -->
-  <section id="v-types" class="wrap" hidden>
-    <h2 class="vh">Classement proposé</h2>
-    <p class="hint" id="cl-hint"></p>
-    <div class="seg" id="cl-seg" role="group" aria-label="Affichage" style="margin-top:12px"><button type="button" data-cltab="mes">Mes passes</button><button type="button" data-cltab="rep">Répertoire</button></div>
-    <div id="cl-body"></div>
-  </section>
 </main>
 
 <button id="q-sel" class="fabsel" hidden aria-label="Sélectionner des passes" title="Sélectionner"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8L16.2 9.6"/></svg></button>
@@ -302,7 +290,6 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   <a href="#videos" data-v="videos"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg><span>Vidéos</span><span id="t-inb" class="tbadge" hidden></span></a>
   <a href="#soiree" data-v="soiree"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6l-5.4 2.9 1.2-6-4.5-4.2 6.1-.7z"/></svg><span>Soirée</span></a>
   <a href="#stats" data-v="stats"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg><span>Stats</span></a>
-  <!-- onglet provisoire --><a href="#types" data-v="types"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/></svg><span>Types</span></a>
 </nav>
 
 <div id="detail" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="d-title">
@@ -1314,7 +1301,7 @@ async function exportCSV(){
 }
 
 /* ---------- vues, toast, verrou ---------- */
-const VIEWS={passes:'v-passes',videos:'v-gal',soiree:'v-soir',stats:'v-stats',types:'v-types'/* onglet provisoire */};
+const VIEWS={passes:'v-passes',videos:'v-gal',soiree:'v-soir',stats:'v-stats'};
 function show(v){
   if(v==='reviser')v='soiree';if(!VIEWS[v])v='passes';view=v;
   for(const [k,id] of Object.entries(VIEWS))document.getElementById(id).hidden=k!==v;
@@ -1344,7 +1331,7 @@ function render(){
   if(!canWrite||(view!=='passes'&&view!=='videos')||view!==selView){selMode=false;selIds.clear();vSel.clear()}for(const id of selIds)if(!byId.has(id))selIds.delete(id);
   $('#fab').hidden=!canWrite||view!=='passes'||selMode;updSel();
   renderSum();if(form&&!$('#edit').hidden)fillDatalists();
-  if(view==='passes')renderList();else if(view==='videos')renderGal();else if(view==='soiree')renderSoir();else if(view==='types'){if(window.WCSTypes)WCSTypes.render({passes,esc,norm,toast})/* onglet provisoire */}else renderStats();
+  if(view==='passes')renderList();else if(view==='videos')renderGal();else if(view==='soiree')renderSoir();else renderStats();
   const ib=$('#t-inb'),nIb=inbox.filter(g=>okId(g.id)&&!usedP(g.id)).length;ib.hidden=!nIb;ib.textContent=nIb;
   if(!$('#gal').hidden)renderGalList();
   if(!$('#vpick').hidden)renderVPick();
@@ -1660,7 +1647,6 @@ show(location.hash.slice(1));
 })();
 }
 </script>
-<script src="classement.js"></script><!-- onglet provisoire -->
 <script src="maj.js"></script>
 <script src="backup.js"></script>
 </body></html>

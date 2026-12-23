@@ -26,5 +26,4 @@ L’appli est écrite directement dans ces fichiers, sans étape de construction
 - `zip.js` : lecture et écriture des sauvegardes.
 - `backup.js` : écran de sauvegarde.
 - `maj.js` : détection et affichage des nouvelles versions.
-- `classement.js` : onglet provisoire « Types » (essai d’un nouveau classement), à retirer ensuite.
 - `sw.js` : démarrage hors connexion. Augmenter `VERSION` à chaque modification, sinon les téléphones ne reçoivent pas la mise à jour.
