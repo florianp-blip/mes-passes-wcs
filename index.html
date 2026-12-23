@@ -393,6 +393,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   <div class="shead"><button class="hbtn" id="gp-cancel">Annuler</button><span id="gp-title" class="stitle"></span><button class="hbtn acc" id="gp-go">Appliquer</button></div>
   <div class="sbody wrap">
     <p class="hint" style="margin-top:0">Seuls les champs que tu changes ici seront modifiés. Le reste de chaque passe ne bouge pas.</p>
+    <div class="fld"><label for="gp-type" class="flab">Type de passe</label><p class="bknow" id="gp-typenow"></p><input id="gp-type" list="dl-type" autocomplete="off" placeholder="Ne pas changer"><div class="chips plcs" id="gp-types" data-for="gp-type"></div></div>
     <div class="fld"><label for="gp-place" class="flab">Où je l’ai apprise</label><p class="bknow" id="gp-placenow"></p><input id="gp-place" list="dl-place" autocomplete="off" placeholder="Ne pas changer"><div class="chips plcs" id="gp-places" data-for="gp-place"></div></div>
     <div class="fld"><label for="gp-hold" class="flab">Départ : position des mains</label><p class="bknow" id="gp-holdnow"></p><select id="gp-hold"></select></div>
     <label class="fld" id="gp-holdxw" hidden><span>Autre position de départ</span><input id="gp-holdx" autocomplete="off" placeholder="Ex. main droite sur l’épaule"></label>
@@ -1353,9 +1354,11 @@ function placeChips(boxId){const box=document.getElementById(boxId);if(!box)retu
   const list=[...new Set(placeCanon().values())].sort((a,b)=>(cnt.get(placeKey(b))||0)-(cnt.get(placeKey(a))||0)||cmpS(a,b));
   box.innerHTML=list.map(v=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${cnt.get(placeKey(v))||''}</small></button>`).join('');markPlaces(boxId)}
 /* Types déjà utilisés, du plus fréquent au moins fréquent : même présentation que les lieux. */
-function typeChips(){const g=new Map();passes.forEach(p=>{const v=(p.type||'').replace(/\s+/g,' ').trim(),k=placeKey(v);if(!k)return;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(v)});
+function typeGroups(skip){const g=new Map();passes.forEach(p=>{if(skip&&skip.has(p.id))return;const v=(p.type||'').replace(/\s+/g,' ').trim(),k=placeKey(v);if(!k)return;let a=g.get(k);if(!a)g.set(k,a=[]);a.push(v)});return g}
+function canonType(v,skip){v=(v||'').replace(/\s+/g,' ').trim();const a=v&&typeGroups(skip).get(placeKey(v));return a?placeSpell(a):v}
+function typeChips(boxId='f-types'){const g=typeGroups();
   const list=[...g.values()].map(a=>[placeSpell(a),a.length]).sort((a,b)=>b[1]-a[1]||cmpS(a[0],b[0]));
-  $('#f-types').innerHTML=list.map(([v,n])=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${n}</small></button>`).join('');markPlaces('f-types')}
+  document.getElementById(boxId).innerHTML=list.map(([v,n])=>`<button type="button" class="chip sm" data-plc="${esc(v)}" aria-pressed="false">${esc(v)} <small>${n}</small></button>`).join('');markPlaces(boxId)}
 function markPlaces(boxId){const box=document.getElementById(boxId);if(!box)return;const k=placeKey(document.getElementById(box.dataset.for).value);
   box.querySelectorAll('[data-plc]').forEach(b=>{const on=!!k&&placeKey(b.dataset.plc)===k;if(b.classList.contains('on')!==on){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const sm=b.querySelector('small');b.innerHTML=(on?CHK:'')+esc(b.dataset.plc)+' ';b.appendChild(sm)}})}
 /* Ancien champ « Précisions sur le départ » : son texte passe en tête des explications, où il reste modifiable.
@@ -1445,6 +1448,7 @@ function openBulk(){
   if(!canWrite||!selIds.size)return;fillDatalists();
   const ps=[...selIds].map(id=>byId.get(id)).filter(Boolean);bk={ids:ps.map(p=>p.id)};
   $('#gp-title').textContent=`Modifier ${pl(ps.length,'passe')}`;
+  $('#gp-type').value='';$('#gp-typenow').textContent=nowLine(ps,'type',v=>v);typeChips('gp-types');
   $('#gp-place').value='';$('#gp-placenow').textContent=nowLine(ps,'place',v=>v);
   placeChips('gp-places');
   const holds=[...new Set([...HOLDS,...passes.map(p=>p.hold).filter(Boolean)])];
@@ -1456,6 +1460,7 @@ function openBulk(){
 function closeBulk(){$('#bulk').hidden=true;bk=null;lock()}
 async function applyBulk(){
   if(!bk)return;const ch={};
+  const tv=canonType($('#gp-type').value,new Set(bk.ids));if(tv)ch.type=tv;
   const pv=canonPlace($('#gp-place').value,new Set(bk.ids));if(pv)ch.place=pv;
   const hs=$('#gp-hold').value;if(hs==='__new'){const x=$('#gp-holdx').value.trim();if(x)ch.hold=x}else if(hs!=='__keep')ch.hold=hs;
   const bv=$('#gp-beats').dataset.val;if(bv!=='__keep')ch.beats=bv;
@@ -1466,7 +1471,7 @@ async function applyBulk(){
   const ok=await run(ids,()=>ch);
   [$('#gp-go'),$('#gp-go2')].forEach(b=>b.disabled=false);
   if(!ok)return;closeBulk();setSelMode(false);
-  const what=[ch.place!=null&&'lieu',ch.hold!=null&&'départ',ch.beats!=null&&'temps'].filter(Boolean).join(', ');
+  const what=[ch.type!=null&&'type',ch.place!=null&&'lieu',ch.hold!=null&&'départ',ch.beats!=null&&'temps'].filter(Boolean).join(', ');
   toast(`${pl(ok,'passe modifiée','passes modifiées')} (${what})`,'Annuler',()=>run(ids,id=>prev.get(id)).then(n=>n&&toast('Modifications annulées')),8000);
 }
 $('#q-sel').onclick=()=>setSelMode(true);$('#sel-x').onclick=()=>setSelMode(false);
@@ -1479,8 +1484,8 @@ $('#gp-hold').addEventListener('change',e=>{const n=e.target.value==='__new';$('
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-pick],[data-bb],[data-plc]');if(!t)return;const d=t.dataset;
   if(d.pick){selIds.has(d.pick)?selIds.delete(d.pick):selIds.add(d.pick);renderList();updSel();return}
   if(d.bb!==undefined){bkBeats(d.bb);return}
-  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;box.id==='f-types'?markPlaces(box.id):placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
-$('#f-type').addEventListener('input',()=>markPlaces('f-types'));$('#f-wm').addEventListener('change',whenChange);$('#f-wy').addEventListener('change',whenChange);
+  if(d.plc!==undefined){const box=t.closest('.plcs'),inp=document.getElementById(box.dataset.for);inp.value=placeKey(inp.value)===placeKey(d.plc)?'':d.plc;box.id==='f-types'||box.id==='gp-types'?markPlaces(box.id):placeChips(box.id);if(box.id==='g-places')saveGalPlace()}});
+$('#f-type').addEventListener('input',()=>markPlaces('f-types'));$('#gp-type').addEventListener('input',()=>markPlaces('gp-types'));$('#f-wm').addEventListener('change',whenChange);$('#f-wy').addEventListener('change',whenChange);
 ['f-place','gp-place'].forEach(id=>document.getElementById(id).addEventListener('input',()=>markPlaces(id==='f-place'?'f-places':'gp-places')));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#bulk').hidden)closeBulk();if(e.key==='Escape'&&!$('#vpl').hidden)closeVPlace();if(e.key==='Escape'&&!$('#vpick').hidden)closePick()});
 
