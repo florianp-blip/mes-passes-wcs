@@ -14,6 +14,8 @@
     ['whpos', 'Whip en position', 'basket, tummy, Texas Tommy…', [['Enroulés', 'Basket Whip (Cradle, Locked, Cuddle), Wrapped Whip'], ['Mains croisées ou deux mains', 'Straight Whip, Head Loop Whip, Windows Whip, Matador Whip, Hammerlock Whip, Shadow Whip (Titanic), Tunnel Whip, Dishrag Whip'], ['Main dans le dos', 'Texas Tommy (Apache Whip), Whip with Hand Change Behind the Back'], ['Contact dos ou hanche', 'Tummy Whip, Side Whip, Back Whip']]],
     ['rev', 'Reverse whip', 'whip côté gauche', [['', 'Reverse Whip, Folded Reverse Whip, Reverse Whip with a Surprise Ending']]],
     ['whlong', 'Whip prolongé', 'ou interrompu', [['Prolongés', 'Extended Whip, Walkback Whip, Rock Whip, Double Tummy Whip, Spring Whip'], ['Interrompus', 'Half Whip, Surprise Whip, Whip Freeze, Catch and Return, Whip Pullback*']]],
+    ['b2b', 'Back to back', 'partenaires dos à dos', []],
+    ['follow', 'Initiative follow', 'la follower propose ou mène', [['', 'Role-Reversed Sugar Push']]],
     ['spec', 'Figure spéciale', 'ce qui n’entre pas ailleurs', [['Le leader tourne aussi', 'Man’s Underarm Turn, Alternating Underarm Turn, Waist Drag'], ['Rotations longues', 'Rolling Turn, Barrel Roll*, Telespin*'], ['Autres', 'Lariat, Free Spin Dip']]]
   ];
   const LAB = Object.fromEntries(T.map(t => [t[0], t[1]]));
@@ -28,6 +30,8 @@
     ['left', /\bleft side\b|\bleft pass|\bpasse?s? (a )?gauche|\bcote gauche|\bcut ?-?off|\binside turn|\btour interieur|\blsp\b|\bwrapping side/],
     ['right', /\bright side\b|\bright pass|\bpasse?s? (a )?droite|\bcote droit|\bunder ?-?arm|\bsous le bras|\brsp\b|\brolling off/]
   ];
+  const B2B = /\bback ?-?(to|2) ?-?back|\bb2b\b|\bdos ?-?a ?-?dos\b/;   // prime sur le type actuel : un whip dos à dos va ici
+  const INI = /\binitiative|\brole ?-?revers|\binversion des roles|\bfollow(er|euse)?s? (qui )?(initie|propose|decide|mene|guide)/;   // prime aussi
   const fams = t => FAM.filter(([, r]) => r.test(t)).map(([k]) => k);
   function whipKind(t, p) {
     if (/\breverse|\binverse|\bleft side whip|\bwhip (a )?gauche/.test(t)) return ['rev'];
@@ -41,7 +45,10 @@
   function guess(p) {                       // -> { k, why } ; why = raison de vérifier
     const n = t2(p.name).trim(), t = t2(p.type).trim(), nf = fams(n), tf = fams(t)[0];
     let k = null, why = '';
-    if (/\b(sugar|same side) tuck/.test(n)) k = 'tuck';
+    const b2b = B2B.test(n) || B2B.test(t);
+    if (INI.test(n) || INI.test(t)) { k = 'follow'; if (b2b) why = `le nom évoque aussi « ${LAB.b2b} »`; }
+    else if (b2b) k = 'b2b';
+    else if (/\b(sugar|same side) tuck/.test(n)) k = 'tuck';
     else if (tf) {
       k = tf;
       if (nf.length && !nf.includes(tf)) {
@@ -49,7 +56,7 @@
         else why = `le nom évoque plutôt « ${LAB[nf[0]]} »`;
       }
     } else if (nf.length) { k = nf[0]; if (nf.length > 1) why = `le nom évoque aussi « ${LAB[nf[1]]} »`; }
-    else { const xf = fams(t2(p.notes)); if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
+    else { const nt = t2(p.notes), xf = INI.test(nt) ? ['follow'] : B2B.test(nt) ? ['b2b'] : fams(nt); if (xf.length) { k = xf[0]; why = 'déduit de tes explications'; } }
     if (k === 'whip') { const [k2, w2] = whipKind(n + ' ' + t, p); k = k2; why = why || w2 || ''; }
     return { k, why };
   }
@@ -79,12 +86,12 @@
     return `<div class="resrow"><p class="rescount">${all.length} passe${pl(all.length)}, dont ${chg} qui change${chg > 1 ? 'nt' : ''} de type</p>${nTodo ? `<button class="chip sm${only ? ' on' : ''}" data-clonly aria-pressed="${only}">À vérifier <small>${nTodo}</small></button>` : ''}</div>
       <div class="list compact">${none.length ? grp('À classer', 'rien dans le nom ne permet de deviner', none) : ''}${T.map(t => { const l = by(t[0]); return l.length ? grp(t[1], t[2], l) : ''; }).join('')}</div>${empty.length && !only ? `<p class="hint">Types sans passe pour l’instant : ${empty.map(esc).join(', ')}.</p>` : ''}`;
   }
-  const repHTML = () => T.map(t => `<section class="clcard"><h3>${last.esc(t[1])}</h3><p class="cld">${last.esc(t[2])}</p>${t[3].map(([g, l]) => `${g ? `<h4>${last.esc(g)}</h4>` : ''}<ul>${l.split(/, (?![^(]*\))/).map(x => `<li>${last.esc(x)}</li>`).join('')}</ul>`).join('')}</section>`).join('')
+  const repHTML = () => T.map(t => `<section class="clcard"><h3>${last.esc(t[1])}</h3><p class="cld">${last.esc(t[2])}</p>${t[3].map(([g, l]) => `${g ? `<h4>${last.esc(g)}</h4>` : ''}<ul>${l.split(/, (?![^(]*\))/).map(x => `<li>${last.esc(x)}</li>`).join('')}</ul>`).join('') || '<p class="hint">Aucun nom dans les listes consultées.</p>'}</section>`).join('')
     + '<p class="hint">* Placement déduit du nom : la source ne décrit pas la passe. Noms tirés de Library of Dance, Rounddancing.net, West Coast Swing Online et UCWDC.</p>';
   function render(o) {
     last = o; if (o.norm) t2 = o.norm; if (!ready) return;
     document.querySelectorAll('#cl-seg button').forEach(b => { const on = b.dataset.cltab === tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    $('#cl-hint').textContent = tab === 'mes' ? 'Type proposé pour chacune de tes passes. C’est un essai : tes fiches ne sont pas modifiées, et tes corrections sont gardées ici.' : 'Les passes courantes, réparties dans les 10 types proposés.';
+    $('#cl-hint').textContent = tab === 'mes' ? 'Type proposé pour chacune de tes passes. C’est un essai : tes fiches ne sont pas modifiées, et tes corrections sont gardées ici.' : 'Les passes courantes, réparties dans les ' + T.length + ' types proposés.';
     const h = tab === 'mes' ? mesHTML() : repHTML(); if (h !== html) { html = h; $('#cl-body').innerHTML = h; }
   }
   $('#v-types').addEventListener('click', e => {
