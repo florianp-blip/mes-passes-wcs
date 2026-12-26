@@ -370,14 +370,15 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <section class="st"><h3>Sauvegarder</h3>
       <p class="hint">Même avec la synchro, garde une sauvegarde : une suppression se répercute sur tous tes appareils, et les vidéos en ligne ne sont que des copies allégées. Crée-la de temps en temps sur l’iPhone, qui a les originaux, et range-la dans iCloud Drive. Elle te permet de tout récupérer, y compris sur un autre appareil.</p>
       <p id="bk-last" class="hint"></p>
+      <p id="bk-todo" class="hint" hidden></p>
       <button class="btn wide" id="bk-make">Créer une sauvegarde</button>
       <div id="bk-prog" class="pbar" hidden><i></i></div><p id="bk-msg" class="upmsg" hidden></p>
       <div id="bk-parts" class="zparts"></div>
-      <button class="linkbtn" id="bk-one" hidden style="margin-top:6px">Ça n’aboutit pas ? Les enregistrer un par un</button>
-      <button class="linkbtn" id="bk-split" hidden style="margin-top:6px">Ça n’aboutit pas ? Découper le fichier</button>
+      <button class="linkbtn" id="bk-reset" hidden>Tout resauvegarder depuis le début</button>
+      <button class="linkbtn" id="bk-split" hidden style="margin-top:6px">Faire des fichiers plus petits</button>
     </section>
     <section class="st"><h3>Importer une sauvegarde</h3>
-      <p class="hint">Choisis ton fichier de sauvegarde (.zip). Si tu as une ancienne sauvegarde en plusieurs parties, sélectionne-les toutes en même temps. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
+      <p class="hint">Choisis tes fichiers de sauvegarde (.zip), tous en même temps. Si une passe a été modifiée plus récemment sur ce téléphone, cette version est gardée.</p>
       <label class="btn ghost wide"><input type="file" id="bk-file" class="vh-in" accept=".zip,application/zip" multiple>Importer une sauvegarde</label>
       <div id="bk-iprog" class="pbar" hidden><i></i></div><p id="bk-imsg" class="upmsg" hidden></p>
     </section>

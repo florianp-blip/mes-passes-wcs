@@ -131,14 +131,18 @@
   const savePlan = () => ST.setMeta('copies', plan).catch(() => { });
   async function decide(id) {                           // envoyer tel quel, ou alléger d'abord ?
     if (plan[id]) return plan[id].p;
-    const v = await ST.getVideo(id); if (!v) return 'absent';
-    const d = window.WCSVid ? await WCSVid.probe(v.blob) : 0;
-    const ok = v.blob.size <= FILE_MAX && (v.blob.size <= 6e6 || (d > 0 && v.blob.size * 8 / d <= DIRECT_BPS));
+    let { size, dur: d } = ST.videoInfo(id);
+    if (!size) {                                        // rare : il faut alors charger la vidéo, une à la fois
+      const v = await ST.getVideo(id); if (!v) return 'absent';
+      size = v.blob.size; if (!d && window.WCSVid) d = await WCSVid.probe(v.blob); await wait(300);
+    }
+    const ok = size <= FILE_MAX && (size <= 6e6 || (d > 0 && size * 8 / d <= DIRECT_BPS));   // durée inconnue : on prépare
     plan[id] = { p: ok ? 'direct' : 'prep', d: Math.round(d) || 0 }; savePlan(); return plan[id].p;
   }
   const todo = p => refs().filter(id => remote && !remote.has(id) && have.has(id) && !skip.has(id) && plan[id] && plan[id].p === p);
+  const saving = () => !!(window.WCSBackup && WCSBackup.busy);   // une sauvegarde occupe déjà la mémoire
   async function videos() {
-    if (!acc || acc.dead || document.hidden) return;
+    if (!acc || acc.dead || document.hidden || saving()) return;
     if (vbusy) { vAgain = true; return; }
     vbusy = true;
     try {
@@ -146,13 +150,13 @@
       if (!remote || Date.now() - remoteAt > 60000 || refs().some(id => !have.has(id) && !remote.has(id))) await list();
       await clean();
       const miss = refs().filter(id => !have.has(id) && remote.has(id)); let k = 0; const n = miss.length;
-      while (miss.length && !document.hidden) {
+      while (miss.length && !document.hidden && !saving()) {
         const w = wanted.findIndex(id => miss.includes(id)), id = w >= 0 ? wanted.splice(w, 1)[0] : miss[0]; miss.splice(miss.indexOf(id), 1);
         vMsg = `Téléchargement des vidéos : ${++k} sur ${n}`; draw(); await down(id);
       }
       vMsg = '';
       for (const id of refs()) {
-        if (document.hidden || full) break;
+        if (document.hidden || full || saving()) break;
         if (remote.has(id) || !have.has(id) || skip.has(id)) continue;
         if (await decide(id) !== 'direct') continue;
         const v = await ST.getVideo(id); if (!v) continue;
@@ -164,6 +168,7 @@
   }
   async function prep() {                               // toujours lancé par un toucher : iOS l'exige, et la compression coupe la musique
     if (prepping || !window.WCSVid) return;
+    if (saving()) { vMsg = 'Termine d’abord la sauvegarde en cours.'; draw(); return; }
     if (!WCSVid.can()) { vMsg = 'Cet appareil ne sait pas alléger les vidéos.'; draw(); return; }
     WCSVid.prime(); prepping = true; full = false; let k = 0; const n = todo('prep').length;
     try {

@@ -165,8 +165,6 @@
   // Téléphone et tablette : feuille de partage (« Enregistrer dans Fichiers »). Ordinateur : téléchargement direct.
   const touch = () => navigator.maxTouchPoints > 0;
   const asFile = (blob, filename) => new File([blob], filename, { type: blob.type || mimeOf(filename) });
-  const canShareAll = list => { try { return touch() && !!navigator.share && !!navigator.canShare && navigator.canShare({ files: list.map(x => asFile(x.blob, x.name)) }); } catch (e) { return false; } };
-  async function shareAll(list) { try { await navigator.share({ files: list.map(x => asFile(x.blob, x.name)) }); } catch (e) { throw err('declined', 'Annulé'); } }
   async function saveFile(blob, filename) {
     const file = asFile(blob, filename);
     if (touch() && navigator.canShare && navigator.share) {
@@ -195,35 +193,44 @@
     for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => v && v.id && s.add(v.id));
     return [...s].filter(id => /^[A-Za-z0-9_-]{8,64}$/.test(id));
   }
-  // Sauvegarde en un seul fichier. Au-delà de `max` octets (limite de l'iPhone trouvée à l'usage, 2 Go au plus),
-  // elle est découpée : chaque fichier contient alors toute la liste et une partie des vidéos.
-  const HARDMAX = 2 * 1073741824;
-  async function exportBackup(onp, max) {
-    max = Math.min(HARDMAX, max > 0 ? max : HARDMAX);
-    await ready;
-    const cols = {};
-    for (const [c, m] of Object.entries(M)) { const o = {}; for (const r of m.values()) if (r.data) o[r.id] = r.data; if (Object.keys(o).length) cols[c] = o; }
-    const c = await cacheP(), vids = [], lm = await lightMap(); let missing = 0, light = 0;
-    for (const id of videoIds()) {
-      const r = await c.match(vkey(id)); if (!r) { missing++; continue; }
-      const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4';
-      if (lm[id]) light++;
-      vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` });
-    }
-    const groups = []; let g = null;
-    for (const v of vids) { if (!g || (g.size + v.blob.size > max && g.vids.length)) { g = { vids: [], size: 0 }; groups.push(g); } g.vids.push(v); g.size += v.blob.size; }
-    if (!groups.length) groups.push({ vids: [], size: 0 });
-    const stamp = new Date().toISOString(), n = groups.length, total = vids.reduce((a, v) => a + v.blob.size, 0) || 1, parts = [];
-    let before = 0;
-    for (const [k, gr] of groups.entries()) {
-      const videos = {}; gr.vids.forEach(v => { videos[v.id] = { file: v.name, type: v.type, size: v.blob.size }; });
-      const json = { app: 'mes-passes-wcs', v: 1, exportedAt: stamp, part: n > 1 ? { n: k + 1, of: n } : undefined, cols, videos };
-      const zip = await WCSZip.make([{ name: 'mes-passes.json', blob: new Blob([JSON.stringify(json)], { type: 'application/json' }) }, ...gr.vids.map(v => ({ name: v.name, blob: v.blob }))], f => onp && onp((before + f * gr.size) / total));
-      before += gr.size; parts.push({ blob: zip, n: k + 1, of: n });
-    }
-    return { parts, size: parts.reduce((a, p) => a + p.blob.size, 0), passes: Object.keys(cols.passes || {}).length, videos: vids.length, missing, light };
+  /* Sauvegarde fichier par fichier : chaque fichier contient toute la liste et quelques vidéos.
+     Une seule partie est en mémoire à la fois, sinon l'iPhone ferme l'appli. */
+  function knownSizes() {                            // tailles notées dans les fiches, pour ne pas charger les vidéos
+    const m = new Map();
+    for (const r of colMap('inbox').values()) if (r.data && r.data.size) m.set(r.id, +r.data.size);
+    for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => { if (v && v.id && v.size) m.set(v.id, +v.size); });
+    return m;
   }
-  async function importBackup(file, onp) {
+  function videoInfo(id) {                           // taille et durée notées dans les fiches
+    const o = { size: 0, dur: 0 }, take = v => { if (v) { o.size = o.size || +v.size || 0; o.dur = o.dur || +v.dur || 0; } };
+    const i = colMap('inbox').get(id); take(i && i.data);
+    for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => { if (v && v.id === id) take(v); });
+    return o;
+  }
+  const GUESS = 25 * 1048576;                        // taille supposée quand elle n'est pas notée
+  async function backupPlan(done) {
+    await ready; const have = await localVideos(), sz = knownSizes(), lm = await lightMap(), ids = videoIds(), here = ids.filter(id => have.has(id));
+    const todo = here.filter(id => !(done && done[id])); let passes = 0; for (const r of colMap('passes').values()) if (r.data) passes++;
+    return { ids: todo, size: todo.reduce((n, id) => n + (sz.get(id) || GUESS), 0), passes, videos: here.length, missing: ids.length - here.length, light: here.filter(id => lm[id]).length };
+  }
+  async function backupPart(ids, max, onp) {
+    await ready;
+    const cols = {}, c = await cacheP(), sz = knownSizes(), vids = [], seen = []; let size = 0;
+    for (const [k, m] of Object.entries(M)) { const o = {}; for (const r of m.values()) if (r.data) o[r.id] = r.data; if (Object.keys(o).length) cols[k] = o; }
+    for (const id of ids) {
+      if (vids.length && size + (sz.get(id) || GUESS) > max) break;
+      const r = await c.match(vkey(id)); seen.push(id); if (!r) continue;
+      const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4';
+      vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` }); size += b.size;
+    }
+    const videos = {}; vids.forEach(v => { videos[v.id] = { file: v.name, type: v.type, size: v.blob.size }; });
+    const json = { app: 'mes-passes-wcs', v: 1, exportedAt: new Date().toISOString(), cols, videos };
+    const blob = await WCSZip.make([{ name: 'mes-passes.json', blob: new Blob([JSON.stringify(json)], { type: 'application/json' }) }, ...vids.map(v => ({ name: v.name, blob: v.blob }))], onp);
+    return { blob, ids: seen };
+  }
+  // Plusieurs fichiers d'une même sauvegarde : seule la liste la plus récente compte, les autres n'apportent que leurs vidéos.
+  async function backupDate(file) { try { const e = (await WCSZip.read(file)).find(x => x.name === 'mes-passes.json'); return Date.parse(JSON.parse(await e.blob.text()).exportedAt) || 0; } catch (e) { return 0; } }
+  async function importBackup(file, onp, videosOnly) {
     const entries = await WCSZip.read(file);
     const je = entries.find(e => e.name === 'mes-passes.json');
     if (!je) throw err('bad_backup', 'Ce fichier n’est pas une sauvegarde de Mes passes WCS.');
@@ -231,7 +238,7 @@
     let json; try { json = JSON.parse(await je.blob.text()); } catch (e) { throw err('bad_backup', 'Sauvegarde illisible.'); }
     if (!json || json.app !== 'mes-passes-wcs' || !json.cols) throw err('bad_backup', 'Ce fichier n’est pas une sauvegarde de Mes passes WCS.');
     await ready;
-    const byName = new Map(entries.map(e => [e.name, e])), vids = Object.entries(json.videos || {});
+    const need = videosOnly ? new Set(videoIds()) : null, byName = new Map(entries.map(e => [e.name, e])), vids = Object.entries(json.videos || {}).filter(([id]) => !need || need.has(id));
     const total = vids.reduce((a, [, v]) => a + (v.size || 0), 0) || 1; let done = 0, nv = 0;
     const c = await cacheP();
     for (const [id, v] of vids) {
@@ -245,7 +252,7 @@
       nv++; done += e.size; if (onp) onp(done / total);
     }
     const items = [], linked = !!(await getMeta('synchro')); let np = 0, kept = 0;
-    for (const [col, docs] of Object.entries(json.cols)) {
+    for (const [col, docs] of videosOnly ? [] : Object.entries(json.cols)) {
       if (!/^[a-z]{1,30}$/.test(col) || !docs || typeof docs !== 'object') continue;
       for (const [id, data] of Object.entries(docs)) {
         if (!data || typeof data !== 'object' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) continue;
@@ -270,6 +277,6 @@
   async function askPersist() { try { return await navigator.storage.persist(); } catch (e) { return false; } }
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const l = await localVideos(); have = ids.filter(id => l.has(id)).length; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
-  window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, canShareAll, shareAll, touch,
+  window.WCSStore = { ready, backupPlan, backupPart, backupDate, videoInfo, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, touch,
     videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight };
 })();

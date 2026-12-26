@@ -8,20 +8,19 @@
   const msg = (el, t, bad) => { el.hidden = !t; el.textContent = t || ''; el.classList.toggle('bad', !!bad); };
   const bar = (el, f) => { el.hidden = f == null; if (f != null) el.firstElementChild.style.width = Math.round(f * 100) + '%'; };
   const dayStamp = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  let made = null, busy = false;
+  let cur = null, busy = false;           // cur : le fichier prêt à enregistrer (téléphone)
 
-  /* Pour partager un fichier, iOS le charge en entier en mémoire : un très gros fichier peut fermer l'appli.
-     On note donc l'essai avant de partager (localStorage, car synchrone : le toucher reste valable pour le partage).
-     Si la note est encore là au démarrage suivant, on propose de découper, et la limite trouvée est retenue. */
-  const BIG = 100 * 1048576, TRY = 'wcs-bk-essai';
-  const tryGet = () => { try { return JSON.parse(localStorage.getItem(TRY)); } catch (e) { return null; } };
+  /* Pour partager un fichier, iOS le charge en entier en mémoire, et ferme l'appli s'il est trop gros.
+     On note donc l'essai (localStorage, car synchrone : le toucher reste valable pour le partage).
+     Si la note est encore là au démarrage suivant, on demande où en est le fichier et on réduit la taille des suivants. */
+  const Mo = 1048576, PART = 120 * Mo, PART_MIN = 40 * Mo, PART_PC = 500 * Mo, TRY = 'wcs-bk-essai';
+  const tryGet = () => { try { const t = JSON.parse(localStorage.getItem(TRY)); return t && t.phase ? t : null; } catch (e) { return null; } };   // sans phase : note d'une ancienne version, ignorée
   const trySet = v => { try { v ? localStorage.setItem(TRY, JSON.stringify(v)) : localStorage.removeItem(TRY); } catch (e) { } };
-  async function split(from) {
-    if (busy) return;
-    trySet(null); $('#bk-retry').hidden = true;
-    await WCSStore.setMeta('bkMax', Math.min(await WCSStore.getMeta('bkMax') || Infinity, Math.max(BIG, Math.ceil(from * 0.55))));
-    make();
-  }
+  const partMax = async () => Math.max(PART_MIN, Math.min(PART, await WCSStore.getMeta('bkMax') || PART));
+  const smaller = async from => WCSStore.setMeta('bkMax', Math.max(PART_MIN, Math.min(await partMax(), Math.ceil((from || PART) * 0.55))));
+  const saved = async () => (await WCSStore.getMeta('bkFait')) || { ids: {}, num: 0, from: 0 };   // vidéos déjà dans un fichier, numéro du dernier, et du dernier avant « tout resauvegarder »
+  async function mark(ids, num) { const f = await saved(); ids.forEach(id => { f.ids[id] = 1; }); f.num = Math.max(f.num, num); await WCSStore.setMeta('bkFait', f); }
+  const nv = (n, w) => `${n} vidéo${n > 1 ? 's' : ''}${w || ''}`;
 
   async function due() {
     const [c, last] = await Promise.all([WCSStore.counts(), WCSStore.getMeta('lastBackup')]).catch(() => [{ passes: 0 }, 0]);
@@ -30,10 +29,13 @@
   async function refresh() {
     $('#bk-install').hidden = standalone();
     if (!navigator.maxTouchPoints) { $('#bk-install b').textContent = 'Installe l’appli sur ton Mac'; $('#bk-install span').textContent = 'Dans Safari : menu Fichier, puis « Ajouter au Dock ». Dans Chrome : l’icône d’installation, à droite de la barre d’adresse. Ouvre ensuite l’appli depuis son icône et connecte-toi là : dans un simple onglet, le navigateur peut effacer la copie locale.'; }
-    const t = tryGet(); $('#bk-retry').hidden = !t || busy;
-    $('#bk-resplit').textContent = t && t.lot ? 'Les enregistrer un par un' : 'Recommencer en fichiers plus petits'; $('#bk-ok').textContent = t && t.lot ? 'Je les ai bien dans Fichiers' : 'Je l’ai bien dans Fichiers'; $('#bk-retry b').textContent = t && t.lot ? 'As-tu bien les fichiers ?' : 'As-tu bien le fichier ?';
-    if (t && t.lot) $('#bk-retryt').textContent = `L’enregistrement des ${t.lot} fichiers d’un coup (${size(t.size)}) n’a pas été confirmé. Si tu ne les trouves pas tous dans Fichiers, c’était sans doute trop lourd pour la mémoire de l’iPhone.`;
-    else if (t) $('#bk-retryt').textContent = `L’enregistrement d’un fichier de ${size(t.size)} n’est pas allé au bout, ou n’a pas été confirmé. Si tu ne trouves pas « ${t.name} » dans Fichiers, il était sans doute trop gros pour la mémoire de l’iPhone.`;
+    const t = tryGet(); $('#bk-retry').hidden = !t || busy || !!cur;
+    if (t) {
+      const share = t.phase !== 'prep';
+      $('#bk-retry b').textContent = share ? 'As-tu bien le fichier ?' : 'La sauvegarde s’est interrompue';
+      $('#bk-retryt').textContent = share ? `L’enregistrement de « ${t.name} » (${size(t.size)}) n’a pas été confirmé. Regarde s’il est dans Fichiers.` : 'L’iPhone a sans doute manqué de mémoire pendant la préparation. Tes passes et tes vidéos ne sont pas touchées.';
+      $('#bk-ok').hidden = !share; $('#bk-resplit').textContent = share ? 'Non : continuer en fichiers plus petits' : 'Continuer en fichiers plus petits'; $('#bk-ok').textContent = 'Oui, je l’ai';
+    }
     const [c, s, last] = await Promise.all([WCSStore.counts(), WCSStore.storageInfo(), WCSStore.getMeta('lastBackup')]);
     const row = (k, v) => `<div class="row"><dt>${k}</dt><dd>${v}</dd></div>`;
     $('#bk-info').innerHTML =
@@ -42,131 +44,117 @@
       row('Place utilisée', size(s.usage)) +
       row('Conservation', s.persisted ? 'Protégée : l’appareil ne l’effacera pas de lui-même' : standalone() ? 'Standard : l’appareil pourrait effacer les données s’il manque de place' : 'Dans le navigateur, les données peuvent être effacées : installe l’appli');
     $('#bk-last').textContent = last ? `Dernière sauvegarde : ${when(last)}.` : 'Aucune sauvegarde pour l’instant.';
+    if (WCSStore.touch() && !busy && !cur) {
+      const f = await saved(), p = await WCSStore.backupPlan(f.ids), n = f.num - f.from, old = n > 0;
+      $('#bk-make').textContent = !old ? 'Créer une sauvegarde' : p.ids.length ? `Sauvegarder ${nv(p.ids.length, p.ids.length > 1 ? ' restantes' : ' restante')}` : 'Sauvegarder les changements';
+      msg($('#bk-todo'), old ? (p.ids.length ? `${p.videos - p.ids.length} vidéo${p.videos - p.ids.length > 1 ? 's' : ''} sur ${p.videos} déjà dans tes fichiers de sauvegarde.` : `Toutes tes vidéos sont dans ${n > 1 ? `tes ${n} fichiers` : 'ton fichier'} de sauvegarde. Seule la liste de tes passes est à refaire de temps en temps : un tout petit fichier.`) : '');
+      $('#bk-reset').hidden = !old;
+    }
     due();
   }
   function open() { $('#bk').hidden = false; $('#bk').scrollTop = 0; refresh().catch(() => { }); WCSStore.askPersist().then(() => refresh()).catch(() => { }); }
   function close() { if (busy) return; $('#bk').hidden = true; }
 
-  const biggest = () => Math.max(0, ...(made || []).map(p => p.blob.size));
-  const total = () => (made || []).reduce((a, p) => a + p.blob.size, 0), wait = ms => new Promise(r => setTimeout(r, ms));
-  let lot = false;                                    // téléphone : proposer tous les fichiers en un seul partage
-  async function make() {
-    if (busy) return; busy = true; made = null;
+  const tick = () => new Promise(r => setTimeout(r, 60));
+  function lockUI(on) { busy = on; $('#bk-make').disabled = on; if (on) { $('#bk-parts').innerHTML = ''; $('#bk-split').hidden = true; $('#bk-retry').hidden = true; } else bar($('#bk-prog'), null); }
+  const notes = p => (p.missing ? ` ${nv(p.missing, p.missing > 1 ? ' absentes' : ' absente')} de cet appareil n’y ${p.missing > 1 ? 'sont' : 'est'} pas.` : '')
+    + (p.light ? ` ${nv(p.light, p.light > 1 ? ' sont des copies allégées' : ' est une copie allégée')} : ${p.light > 1 ? 'leurs originaux sont' : 'son original est'} sur un autre appareil.` : '');
+  const make = () => busy ? null : WCSStore.touch() ? next() : onComputer();
+
+  /* ---------- téléphone : un fichier, un toucher, puis le suivant se prépare tout seul ---------- */
+  async function next() {
+    if (busy) return; cur = null; lockUI(true); await tick();   // laisse partir le fichier précédent de la mémoire
+    try {
+      const f = await saved(), p = await WCSStore.backupPlan(f.ids), max = await partMax(), num = f.num + 1, about = Math.max(1, Math.ceil(p.size / max));
+      msg($('#bk-msg'), p.ids.length ? `Préparation du fichier ${num}…` : 'Préparation…'); bar($('#bk-prog'), 0);
+      trySet({ phase: 'prep', size: max });
+      const r = await WCSStore.backupPart(p.ids, max, v => bar($('#bk-prog'), v)); trySet(null);
+      const left = p.ids.length - r.ids.length;
+      cur = { blob: r.blob, ids: r.ids, num, left, name: `mes-passes-wcs-${String(num).padStart(3, '0')}-${dayStamp()}.zip`, notes: notes(p) };
+      $('#bk-parts').innerHTML = `<button class="btn wide" data-save>Enregistrer le fichier ${num} (${size(r.blob.size)})</button>`;
+      msg($('#bk-msg'), `Fichier ${num} prêt : ${r.ids.length ? nv(r.ids.length) + ' et ' : ''}la liste de tes passes. Touche le bouton, puis « Enregistrer dans Fichiers ».${left ? ` Il restera ${nv(left)}, environ ${about - 1 || 1} fichier${about - 1 > 1 ? 's' : ''}.` : ''}`);
+    } catch (e) { trySet(null); msg($('#bk-msg'), (e && e.message) || 'Sauvegarde impossible.', true); }
+    lockUI2();
+  }
+  function lockUI2() { busy = false; bar($('#bk-prog'), null); $('#bk-make').disabled = !!cur; }
+  async function save(btn) {
+    const p = cur; if (!p) return; btn.disabled = true;
+    trySet({ phase: 'share', size: p.blob.size, name: p.name, ids: p.ids, num: p.num, left: p.left });
+    try { await WCSStore.saveFile(p.blob, p.name); }
+    catch (e) {
+      trySet(null); btn.disabled = false;               // iOS répond « annulé » aussi bien pour une annulation que pour un fichier qu'il n'a pas pu charger
+      msg($('#bk-msg'), 'Enregistrement interrompu. Si tu ne l’as pas annulé toi-même, le fichier est trop gros pour l’iPhone.', true); $('#bk-split').hidden = p.blob.size <= PART_MIN; return;
+    }
+    trySet(null); cur = null; $('#bk-parts').innerHTML = ''; await mark(p.ids, p.num); await after(p.left, p.notes);
+  }
+  async function after(left, more) {
+    if (left) return next();
+    await WCSStore.setMeta('lastBackup', Date.now()); $('#bk-make').disabled = false; const f = await saved(), n = f.num - f.from;
+    msg($('#bk-msg'), `Sauvegarde complète. ${n > 1 ? `Garde tes ${n} fichiers dans le même dossier : il les faut tous pour tout récupérer. ` : ''}La prochaine fois, seules les nouvelles vidéos seront ajoutées.${more || ''}`); await refresh();
+  }
+
+  /* ---------- ordinateur : tout part sans autre clic, dans le dossier choisi ou dans Téléchargements ---------- */
+  async function onComputer() {
     let dir = null;
-    // Chrome sur ordinateur : on choisit le dossier tout de suite (il faut un toucher), le reste se fait seul.
-    if (!WCSStore.touch() && window.showDirectoryPicker) {
+    if (window.showDirectoryPicker) {                   // Chrome : on choisit le dossier tout de suite (il faut un clic)
       try { dir = await showDirectoryPicker({ id: 'wcs-sauvegardes', mode: 'readwrite', startIn: 'documents' }); }
-      catch (e) { if (e && e.name === 'AbortError') { busy = false; msg($('#bk-msg'), 'Aucun dossier choisi : la sauvegarde n’a pas été lancée.'); return; } }
+      catch (e) { if (e && e.name === 'AbortError') { msg($('#bk-msg'), 'Aucun dossier choisi : la sauvegarde n’a pas été lancée.'); return; } }
     }
-    $('#bk-make').disabled = true; $('#bk-parts').innerHTML = ''; $('#bk-split').hidden = true; $('#bk-one').hidden = true; msg($('#bk-msg'), 'Préparation de la sauvegarde…'); bar($('#bk-prog'), 0);
+    lockUI(true);
     try {
-      const r = await WCSStore.exportBackup(f => bar($('#bk-prog'), f), await WCSStore.getMeta('bkMax')), day = dayStamp();
-      made = r.parts.map(p => ({ blob: p.blob, name: p.of > 1 ? `mes-passes-wcs-${day}-partie-${p.n}-sur-${p.of}.zip` : `mes-passes-wcs-${day}.zip`, done: false }));
-      const many = made.length > 1;
-      const sum = `${r.passes} passe${r.passes > 1 ? 's' : ''}, ${r.videos} vidéo${r.videos > 1 ? 's' : ''}${many ? `, en ${made.length} fichiers` : ''} (${size(total())}).`
-        + (r.missing ? ` ${r.missing} vidéo${r.missing > 1 ? 's absentes' : ' absente'} de cet appareil n’y ${r.missing > 1 ? 'sont' : 'est'} pas.` : '')
-        + (r.light ? ` ${r.light} vidéo${r.light > 1 ? 's sont des copies allégées' : ' est une copie allégée'} : ${r.light > 1 ? 'leurs originaux sont' : 'son original est'} sur un autre appareil.` : '');
-      if (!WCSStore.touch()) await saveAuto(dir, day, sum);
-      else {
-        const no = await WCSStore.getMeta('bkLotNon');  // taille totale déjà refusée par cet appareil
-        lot = many && total() < 150 * 1048576 && !(no && total() >= no) && WCSStore.canShareAll(made);
-        drawParts();
-        msg($('#bk-msg'), `Sauvegarde prête : ${sum} ${many && !lot ? 'Enregistre les fichiers l’un après l’autre : le bouton passe tout seul au suivant.' : `Touche le bouton, puis « Enregistrer dans Fichiers »${many ? ' : tous les fichiers iront dans le même dossier' : ''}.`}`);
-        $('#bk-split').hidden = lot || !(biggest() > BIG);
-      }
+      const p = await WCSStore.backupPlan(), day = dayStamp(), name = `Mes passes WCS ${day}`, d = dir && await dir.getDirectoryHandle(name, { create: true }); let ids = p.ids, k = 0;
+      do {
+        k++; msg($('#bk-msg'), `Enregistrement du fichier ${k}…`); const before = p.ids.length - ids.length;
+        const r = await WCSStore.backupPart(ids, PART_PC, v => bar($('#bk-prog'), (before + v * Math.min(ids.length, 1)) / (p.ids.length || 1))), file = `mes-passes-wcs-${day}-${String(k).padStart(2, '0')}.zip`;
+        if (d) {
+          const f = await d.getFileHandle(file, { create: true }), w = await f.createWritable();
+          try { await w.write(r.blob); await w.close(); } catch (e) { try { await w.abort(); } catch (x) { } throw new Error('Impossible d’écrire dans ce dossier : vérifie la place disponible, puis réessaie.'); }
+          if ((await f.getFile()).size !== r.blob.size) throw new Error(`Le fichier « ${file} » est incomplet : réessaie.`);
+        } else { if (k > 1) await new Promise(z => setTimeout(z, 1500)); await WCSStore.saveFile(r.blob, file); }
+        ids = ids.slice(r.ids.length);
+      } while (ids.length);
+      await WCSStore.setMeta('lastBackup', Date.now());
+      msg($('#bk-msg'), (d ? `Sauvegarde enregistrée dans « ${dir.name ? dir.name + ' › ' : ''}${name} » : ` : 'Sauvegarde envoyée dans ton dossier Téléchargements : ') + `${p.passes} passe${p.passes > 1 ? 's' : ''}, ${nv(p.videos)}${k > 1 ? `, en ${k} fichiers à garder ensemble` : ''}.`
+        + (!d && k > 1 ? ` Si le navigateur demande d’autoriser plusieurs téléchargements, accepte, puis vérifie que les ${k} fichiers y sont.` : '') + notes(p));
     } catch (e) { msg($('#bk-msg'), (e && e.message) || 'Sauvegarde impossible.', true); }
-    bar($('#bk-prog'), null); $('#bk-make').disabled = false; busy = false; refresh().catch(() => { });
-  }
-  // Ordinateur : tout part sans autre toucher, dans le dossier choisi ou dans Téléchargements.
-  async function saveAuto(dir, day, sum) {
-    const n = made.length, all = total() || 1; let done = 0, sub = '';
-    if (dir) {
-      sub = `Mes passes WCS ${day}`; const d = await dir.getDirectoryHandle(sub, { create: true });
-      for (const [k, p] of made.entries()) {
-        msg($('#bk-msg'), n > 1 ? `Enregistrement du fichier ${k + 1} sur ${n}…` : 'Enregistrement…'); bar($('#bk-prog'), done / all);
-        const f = await d.getFileHandle(p.name, { create: true }), w = await f.createWritable();
-        try { await w.write(p.blob); await w.close(); }
-        catch (e) { try { await w.abort(); } catch (x) { } throw new Error('Impossible d’écrire dans ce dossier : vérifie la place disponible, puis réessaie.'); }
-        if ((await f.getFile()).size !== p.blob.size) throw new Error(`Le fichier « ${p.name} » est incomplet : réessaie.`);
-        done += p.blob.size;
-      }
-    } else for (const [k, p] of made.entries()) {
-      msg($('#bk-msg'), n > 1 ? `Téléchargement du fichier ${k + 1} sur ${n}…` : 'Téléchargement…');
-      await WCSStore.saveFile(p.blob, p.name); if (k < n - 1) await wait(1500);
-    }
-    made = null; await WCSStore.setMeta('lastBackup', Date.now());
-    msg($('#bk-msg'), (dir ? `Sauvegarde enregistrée dans « ${dir.name} › ${sub} » : ` : `Sauvegarde envoyée dans ton dossier Téléchargements : `) + sum
-      + (!dir && n > 1 ? ` Si le navigateur demande d’autoriser plusieurs téléchargements, accepte, puis vérifie que les ${n} fichiers y sont.` : '')
-      + (n > 1 ? ' Garde tous les fichiers ensemble.' : ''));
-  }
-  // Téléphone : un seul bouton. Soit tout d'un coup, soit la partie suivante, toujours au même endroit.
-  function drawParts() {
-    const n = made.length, k = made.findIndex(p => !p.done), ok = made.filter(p => p.done).length;
-    $('#bk-one').hidden = !lot;
-    $('#bk-parts').innerHTML = k < 0 ? `<button class="btn wide done" disabled>✓ ${n > 1 ? `Les ${n} fichiers sont enregistrés` : 'Fichier enregistré'}</button>`
-      : lot ? `<button class="btn wide" data-lot>Tout enregistrer (${n} fichiers, ${size(total())})</button>`
-        : `<button class="btn wide" data-part="${k}">${n > 1 ? `Enregistrer la partie ${k + 1} sur ${n} (${size(made[k].blob.size)})` : `Enregistrer le fichier (${size(made[k].blob.size)})`}</button>${ok ? `<p class="hint">✓ ${ok} sur ${n} enregistrée${ok > 1 ? 's' : ''}</p>` : ''}`;
-  }
-  async function finish() {
-    trySet(null); $('#bk-split').hidden = true; $('#bk-one').hidden = true; await WCSStore.setMeta('lastBackup', Date.now());
-    msg($('#bk-msg'), made.length > 1 ? 'Sauvegarde enregistrée. Garde tous les fichiers ensemble : il les faut tous pour tout réimporter.' : 'Sauvegarde enregistrée. Ce seul fichier suffit pour tout réimporter.'); refresh();
-  }
-  async function saveLot(btn) {
-    if (!made) return; btn.disabled = true;
-    trySet({ size: total(), name: made[0].name, lot: made.length });
-    try { await WCSStore.shareAll(made); made.forEach(p => { p.done = true; }); drawParts(); await finish(); }
-    catch (e) { trySet(null); btn.disabled = false; msg($('#bk-msg'), 'Enregistrement interrompu. Si tu ne l’as pas annulé toi-même, c’est trop lourd d’un coup pour l’iPhone : enregistre les fichiers un par un.', true); }
-  }
-  function oneByOne() { if (!made) return; WCSStore.setMeta('bkLotNon', total()).catch(() => { }); lot = false; drawParts(); $('#bk-split').hidden = !(biggest() > BIG); msg($('#bk-msg'), 'Enregistre les fichiers l’un après l’autre : le bouton passe tout seul au suivant.'); }
-  async function save(k, btn) {
-    const p = made && made[k]; if (!p) return;
-    btn.disabled = true;
-    const big = p.blob.size > BIG;
-    if (big) trySet({ size: p.blob.size, name: p.name, single: made.length === 1 });
-    try {
-      await WCSStore.saveFile(p.blob, p.name);
-      p.done = true; trySet(null); drawParts();
-      const left = made.filter(x => !x.done).length;
-      if (!left) await finish(); else msg($('#bk-msg'), `Plus que ${left} partie${left > 1 ? 's' : ''} à enregistrer.`);
-    } catch (e) {
-      trySet(null);   // iOS répond « annulé » aussi bien pour une annulation que pour un fichier qu'il n'a pas pu charger
-      if (!(e && e.code === 'declined')) msg($('#bk-msg'), 'Enregistrement impossible : réessaie.', true);
-      else if (big) msg($('#bk-msg'), 'Enregistrement interrompu. Si tu ne l’as pas annulé toi-même, le fichier est trop gros pour l’iPhone : découpe-le ci-dessous.', true);
-      btn.disabled = false;
-    }
+    lockUI(false); refresh().catch(() => { });
   }
   async function imp(files) {
     files = [...(files || [])].filter(Boolean);
     if (!files.length || busy) return; busy = true;
-    const parts = new Map(); let np = 0, nv = 0, kept = 0, fails = [];
+    const parts = new Map(); let np = 0, nvi = 0, kept = 0, fails = [];
     const total = files.reduce((a, f) => a + f.size, 0) || 1; let before = 0;
+    if (files.length > 1) { msg($('#bk-imsg'), 'Lecture des fichiers…'); const l = []; for (const f of files) l.push([await WCSStore.backupDate(f), f]); files = l.sort((x, y) => y[0] - x[0]).map(x => x[1]); }
     for (const [i, file] of files.entries()) {
       msg($('#bk-imsg'), files.length > 1 ? `Import du fichier ${i + 1} sur ${files.length}…` : `Import de « ${file.name} »…`);
       try {
-        const r = await WCSStore.importBackup(file, f => bar($('#bk-iprog'), (before + f * file.size) / total));
-        np = Math.max(np, r.passes); nv += r.videos; kept = Math.max(kept, r.kept);
+        const r = await WCSStore.importBackup(file, f => bar($('#bk-iprog'), (before + f * file.size) / total), i > 0);
+        np = Math.max(np, r.passes); nvi += r.videos; kept = Math.max(kept, r.kept);
         if (r.part) { const k = r.part.stamp + '|' + r.part.of; if (!parts.has(k)) parts.set(k, { of: r.part.of, got: new Set(await WCSStore.getMeta('parts:' + k) || []) }); const e = parts.get(k); e.got.add(r.part.n); await WCSStore.setMeta('parts:' + k, [...e.got]); }
       } catch (e) { fails.push(`« ${file.name} » : ${(e && e.message) || 'import impossible'}`); }
       before += file.size;
     }
-    let t = np || nv ? `Importé : ${np} passe${np > 1 ? 's' : ''} et ${nv} vidéo${nv > 1 ? 's' : ''}.` : '';
+    let t = np || nvi ? `Importé : ${np} passe${np > 1 ? 's' : ''} et ${nv(nvi)}.` : '';
     if (kept) t += ` ${kept} fiche${kept > 1 ? 's' : ''} plus récente${kept > 1 ? 's' : ''} sur ce téléphone ${kept > 1 ? 'ont' : 'a'} été gardée${kept > 1 ? 's' : ''}.`;
     for (const e of parts.values()) {
       const miss = []; for (let n = 1; n <= e.of; n++) if (!e.got.has(n)) miss.push(n);
       t += miss.length ? ` Parties importées : ${e.got.size} sur ${e.of}. Il manque la partie${miss.length > 1 ? 's' : ''} ${miss.join(', ')}.` : ` Les ${e.of} parties sont importées.`;
     }
+    const lack = await WCSStore.counts().then(c => c.videos - c.have, () => 0);
+    if (lack && (np || nvi)) t += ` Il manque encore ${nv(lack)} : importe aussi les autres fichiers de ta sauvegarde.`;
     if (fails.length) t += ' ' + fails.join(' ');
-    msg($('#bk-imsg'), t.trim() || 'Rien à importer.', !!fails.length && !np && !nv);
+    msg($('#bk-imsg'), t.trim() || 'Rien à importer.', !!fails.length && !np && !nvi);
     bar($('#bk-iprog'), null); busy = false; $('#bk-file').value = ''; refresh().catch(() => { });
   }
+  window.WCSBackup = { get busy() { return busy || !!cur; } };
   $('#b-bk').addEventListener('click', open);
   $('#bk-back').addEventListener('click', close);
   $('#bk-make').addEventListener('click', make);
-  $('#bk-parts').addEventListener('click', e => { const b = e.target.closest('[data-part]'); if (b) save(+b.dataset.part, b); const l = e.target.closest('[data-lot]'); if (l) saveLot(l); });
-  $('#bk-one').addEventListener('click', oneByOne);
-  $('#bk-split').addEventListener('click', () => split(biggest()));
-  $('#bk-resplit').addEventListener('click', () => { const t = tryGet(); if (!t) return; if (!t.lot) { split(t.size); return; } trySet(null); $('#bk-retry').hidden = true; WCSStore.setMeta('bkLotNon', t.size).then(make); });
-  $('#bk-ok').addEventListener('click', async () => { const t = tryGet(); trySet(null); $('#bk-retry').hidden = true; if (t && (t.single || t.lot)) await WCSStore.setMeta('lastBackup', Date.now()); refresh(); });
+  $('#bk-parts').addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (b) save(b); });
+  $('#bk-split').addEventListener('click', async () => { if (!cur) return; await smaller(cur.blob.size); cur = null; next(); });
+  $('#bk-resplit').addEventListener('click', async () => { const t = tryGet(); trySet(null); await smaller(t && t.size); next(); });
+  $('#bk-ok').addEventListener('click', async () => { const t = tryGet(); trySet(null); $('#bk-retry').hidden = true; if (t && t.ids) { await mark(t.ids, t.num); await after(t.left); } else refresh(); });
+  $('#bk-reset').addEventListener('click', async () => { if (busy) return; const f = await saved(); cur = null; $('#bk-parts').innerHTML = ''; await WCSStore.setMeta('bkFait', { ids: {}, num: f.num, from: f.num }); msg($('#bk-msg'), 'Toutes les vidéos seront de nouveau sauvegardées. Tu pourras supprimer les anciens fichiers une fois la nouvelle sauvegarde complète.'); $('#bk-make').disabled = false; refresh(); });
   $('#bk-file').addEventListener('change', e => imp(e.target.files));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bk').hidden) close(); });
   WCSStore.ready.then(() => { due(); if (tryGet()) open(); });
