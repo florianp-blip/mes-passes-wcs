@@ -160,15 +160,20 @@
   /* ---------- utilisateur, téléchargements ---------- */
   const user = { async can() { return true; }, async canEdit() { return true; }, async isOwner() { return true; }, async id() { return 'local'; }, async me() { return { id: 'local', name: '' }; } };
   function mimeOf(name) { const e = (name.split('.').pop() || '').toLowerCase(); return { csv: 'text/csv', json: 'application/json', zip: 'application/zip', txt: 'text/plain' }[e] || 'application/octet-stream'; }
+  // Téléphone et tablette : feuille de partage (« Enregistrer dans Fichiers »). Ordinateur : téléchargement direct.
+  const touch = () => navigator.maxTouchPoints > 0;
+  const asFile = (blob, filename) => new File([blob], filename, { type: blob.type || mimeOf(filename) });
+  const canShareAll = list => { try { return touch() && !!navigator.share && !!navigator.canShare && navigator.canShare({ files: list.map(x => asFile(x.blob, x.name)) }); } catch (e) { return false; } };
+  async function shareAll(list) { try { await navigator.share({ files: list.map(x => asFile(x.blob, x.name)) }); } catch (e) { throw err('declined', 'Annulé'); } }
   async function saveFile(blob, filename) {
-    const file = new File([blob], filename, { type: blob.type || mimeOf(filename) });
-    if (navigator.canShare && navigator.share) {
+    const file = asFile(blob, filename);
+    if (touch() && navigator.canShare && navigator.share) {
       try { if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return { status: 'saved' }; } }
       catch (e) { if (e && e.name === 'AbortError') throw err('declined', 'Annulé'); }
     }
     const u = URL.createObjectURL(file), a = document.createElement('a');
     a.href = u; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    setTimeout(() => URL.revokeObjectURL(u), 600000);
     return { status: 'saved' };
   }
   const downloads = {
@@ -196,10 +201,11 @@
     await ready;
     const cols = {};
     for (const [c, m] of Object.entries(M)) { const o = {}; for (const r of m.values()) if (r.data) o[r.id] = r.data; if (Object.keys(o).length) cols[c] = o; }
-    const c = await cacheP(), vids = []; let missing = 0;
+    const c = await cacheP(), vids = [], lm = await lightMap(); let missing = 0, light = 0;
     for (const id of videoIds()) {
       const r = await c.match(vkey(id)); if (!r) { missing++; continue; }
       const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4';
+      if (lm[id]) light++;
       vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` });
     }
     const groups = []; let g = null;
@@ -213,7 +219,7 @@
       const zip = await WCSZip.make([{ name: 'mes-passes.json', blob: new Blob([JSON.stringify(json)], { type: 'application/json' }) }, ...gr.vids.map(v => ({ name: v.name, blob: v.blob }))], f => onp && onp((before + f * gr.size) / total));
       before += gr.size; parts.push({ blob: zip, n: k + 1, of: n });
     }
-    return { parts, size: parts.reduce((a, p) => a + p.blob.size, 0), passes: Object.keys(cols.passes || {}).length, videos: vids.length, missing };
+    return { parts, size: parts.reduce((a, p) => a + p.blob.size, 0), passes: Object.keys(cols.passes || {}).length, videos: vids.length, missing, light };
   }
   async function importBackup(file, onp) {
     const entries = await WCSZip.read(file);
@@ -262,6 +268,6 @@
   async function askPersist() { try { return await navigator.storage.persist(); } catch (e) { return false; } }
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const c = await cacheP(); for (const id of ids) if (await c.match(vkey(id))) have++; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
-  window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile,
+  window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, canShareAll, shareAll, touch,
     videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight };
 })();
