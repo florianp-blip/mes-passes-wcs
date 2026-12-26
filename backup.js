@@ -29,6 +29,7 @@
   }
   async function refresh() {
     $('#bk-install').hidden = standalone();
+    if (!navigator.maxTouchPoints) { $('#bk-install b').textContent = 'Installe l’appli sur ton Mac'; $('#bk-install span').textContent = 'Dans Safari : menu Fichier, puis « Ajouter au Dock ». Dans Chrome : l’icône d’installation, à droite de la barre d’adresse. Ouvre ensuite l’appli depuis son icône et connecte-toi là : dans un simple onglet, le navigateur peut effacer la copie locale.'; }
     const t = tryGet(); $('#bk-retry').hidden = !t || busy;
     if (t) $('#bk-retryt').textContent = `L’enregistrement d’un fichier de ${size(t.size)} n’est pas allé au bout, ou n’a pas été confirmé. Si tu ne trouves pas « ${t.name} » dans Fichiers, il était sans doute trop gros pour la mémoire de l’iPhone.`;
     const [c, s, last] = await Promise.all([WCSStore.counts(), WCSStore.storageInfo(), WCSStore.getMeta('lastBackup')]);
@@ -37,7 +38,7 @@
       row('Passes', String(c.passes)) +
       row('Vidéos', c.have === c.videos ? String(c.videos) : `${c.have} sur ${c.videos} <span class="mute">(${c.videos - c.have} absente${c.videos - c.have > 1 ? 's' : ''} de cet appareil)</span>`) +
       row('Place utilisée', size(s.usage)) +
-      row('Conservation', s.persisted ? 'Protégée : l’iPhone ne l’effacera pas de lui-même' : standalone() ? 'Standard : l’iPhone pourrait effacer les données s’il manque de place' : 'Dans Safari, les données peuvent être effacées : installe l’appli sur l’écran d’accueil');
+      row('Conservation', s.persisted ? 'Protégée : l’appareil ne l’effacera pas de lui-même' : standalone() ? 'Standard : l’appareil pourrait effacer les données s’il manque de place' : 'Dans le navigateur, les données peuvent être effacées : installe l’appli');
     $('#bk-last').textContent = last ? `Dernière sauvegarde : ${when(last)}.` : 'Aucune sauvegarde pour l’instant.';
     due();
   }

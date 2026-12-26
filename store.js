@@ -1,7 +1,7 @@
 /* Mes passes WCS — stockage sur l'appareil.
    Remplace le stockage de Claude : même interface (window.claude.use('db' | 'assets' | 'user' | 'downloads')),
    mais la liste vit dans IndexedDB et les vidéos dans le cache du navigateur, sur ce téléphone.
-   Chaque fiche garde une date de modification et un drapeau « à synchroniser » pour une synchro future. */
+   Chaque fiche garde une date de modification et un drapeau « à synchroniser », utilisés par sync.js. */
 (function () {
   'use strict';
   window.WCS_LOCAL = true;
@@ -69,6 +69,31 @@
     recs.forEach(r => emit(r.col, r.id));
     try { await putMany('docs', recs); }
     catch (e) { throw err('write_failed', 'Impossible d’enregistrer sur cet appareil (' + (e && e.name || 'erreur') + ').'); }
+    writeL.forEach(f => safe(f));
+  }
+
+  /* ---------- synchro : ce dont sync.js a besoin ---------- */
+  const writeL = [], recs0 = () => Object.values(M).flatMap(m => [...m.values()]);
+  const okRec = r => /^[a-z]{1,30}$/.test(r.col) && /^[A-Za-z0-9_-]{1,64}$/.test(r.id);
+  const dirtyDocs = () => recs0().filter(r => r.dirty && okRec(r));
+  const allDocs = () => recs0().map(r => ({ col: r.col, id: r.id, data: r.data, ts: r.ts }));
+  async function putRecs(recs) { if (!recs.length) return; recs.forEach(r => colMap(r.col).set(r.id, r)); try { await putMany('docs', recs); } catch (e) { throw err('write_failed', 'Impossible d’enregistrer sur cet appareil.'); } }
+  // Une fiche modifiée pendant l'envoi garde son drapeau : elle repartira au tour suivant.
+  const markClean = l => putRecs(l.map(x => [x, colMap(x.col).get(x.id)]).filter(([x, r]) => r && r.ts === x.ts).map(([, r]) => ({ ...r, dirty: 0 })));
+  const markAllDirty = () => putRecs(recs0().map(r => ({ ...r, dirty: 1 })));
+  // rows : fiches venues du serveur. join : première liaison de cet appareil, on compare alors les dates inscrites dans les fiches.
+  async function applyRemote(rows, join) {
+    await ready; const by = new Map();
+    for (const r of rows) {
+      if (!r || !okRec(r)) continue;
+      const cur = colMap(r.col).get(r.id), k = r.col + '/' + r.id;
+      if (cur && join) {
+        const mine = cur.data ? +cur.data.updatedAt || 0 : 0, his = r.data ? +r.data.updatedAt || 0 : r.ts;
+        if (cur.data && mine > his) { by.set(k, { ...cur, ts: Math.max(cur.ts, r.ts + 1), dirty: 1 }); continue; }
+      } else if (cur && cur.dirty ? cur.ts > r.ts : cur && cur.ts === r.ts) continue;   // la mienne est plus récente, ou c'est l'écho de mon envoi
+      by.set(k, { k, col: r.col, id: r.id, data: r.data || null, ts: r.ts, dirty: 0 });
+    }
+    const recs = [...by.values()]; await putRecs(recs); recs.forEach(r => emit(r.col, r.id)); return recs.length;
   }
   const write = (c, id, data) => writeMany([{ c, id, data }]);
   function listen(map, key, fn, snap) {
@@ -108,9 +133,29 @@
       try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
       return { id, url: vkey(id), sizeBytes: blob.size, contentType: type };
     },
-    async delete(id) { try { const c = await cacheP(); await c.delete(vkey(id)); } catch (e) { } return { deleted: true }; },
+    async delete(id) { try { const c = await cacheP(); await c.delete(vkey(id)); await setLight(id, false); } catch (e) { } return { deleted: true }; },
     async list() { const c = await cacheP(); const ks = await c.keys(); return { assets: ks.map(r => new URL(r.url).pathname).filter(p => p.startsWith('/_blob/')).map(p => ({ id: p.slice(7), url: p })), usage: null }; }
   };
+
+  /* Copies allégées reçues par la synchro : notées à part, pour ne jamais les confondre avec un original. */
+  let lights = null;
+  const lightMap = async () => lights || (lights = await getMeta('legeres') || {});
+  async function setLight(id, on) { const l = await lightMap(); if (!!l[id] === !!on) return; if (on) l[id] = 1; else delete l[id]; await setMeta('legeres', l); }
+  const lightIds = async () => Object.keys(await lightMap());
+  async function localVideos() { const l = await assets.list(); return new Set(l.assets.map(a => a.id)); }
+  async function getVideo(id) { const r = await (await cacheP()).match(vkey(id)); if (!r) return null; const b = await r.blob(); return b.size ? { blob: b, type: r.headers.get('Content-Type') || b.type || 'video/mp4' } : null; }
+  async function putLight(id, blob, type) {           // n'écrase jamais une vidéo déjà présente
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return false;
+    const c = await cacheP(); if (await c.match(vkey(id))) return false;
+    await setLight(id, true);
+    try { await c.put(vkey(id), new Response(blob, { headers: { 'Content-Type': type } })); return true; }
+    catch (e) { await setLight(id, false); throw err(e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', 'Vidéo non enregistrée'); }
+  }
+  async function dropLight(id) {
+    if (!(await lightMap())[id]) return; const c = await cacheP(); await c.delete(vkey(id));
+    for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith('/_thumb/' + id + '@')) await c.delete(r);
+    await setLight(id, false);
+  }
 
   /* ---------- utilisateur, téléchargements ---------- */
   const user = { async can() { return true; }, async canEdit() { return true; }, async isOwner() { return true; }, async id() { return 'local'; }, async me() { return { id: 'local', name: '' }; } };
@@ -184,13 +229,14 @@
     for (const [id, v] of vids) {
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) continue;
       const e = byName.get(v.file); if (!e) continue;
-      if (!(await c.match(vkey(id)))) {
-        try { await c.put(vkey(id), new Response(e.blob, { headers: { 'Content-Type': v.type || 'video/mp4' } })); }
+      const old = await c.match(vkey(id)), better = old && (await lightMap())[id] && e.size > (await old.blob()).size;   // l'original remplace sa copie allégée
+      if (!old || better) {
+        try { await c.put(vkey(id), new Response(e.blob, { headers: { 'Content-Type': v.type || 'video/mp4' } })); if (better) await setLight(id, false); }
         catch (x) { throw err(x && x.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', x && x.name === 'QuotaExceededError' ? 'Plus assez de place sur l’iPhone pour importer toutes les vidéos.' : 'Impossible d’enregistrer les vidéos sur cet appareil.'); }
       }
       nv++; done += e.size; if (onp) onp(done / total);
     }
-    const items = []; let np = 0, kept = 0;
+    const items = [], linked = !!(await getMeta('synchro')); let np = 0, kept = 0;
     for (const [col, docs] of Object.entries(json.cols)) {
       if (!/^[a-z]{1,30}$/.test(col) || !docs || typeof docs !== 'object') continue;
       for (const [id, data] of Object.entries(docs)) {
@@ -198,6 +244,7 @@
         const cur = colMap(col).get(id);
         const ln = cur && cur.data && +cur.data.updatedAt || 0, bn = +data.updatedAt || 0;
         if (cur && cur.data && ln > bn) { kept++; continue; }   // la version de l'appareil est plus récente
+        if (linked && cur && cur.data && ln === bn) { if (col === 'passes') np++; continue; }   // même version : rien à renvoyer aux autres appareils
         items.push({ c: col, id, data }); if (col === 'passes') np++;
       }
     }
@@ -215,5 +262,6 @@
   async function askPersist() { try { return await navigator.storage.persist(); } catch (e) { return false; } }
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const c = await cacheP(); for (const id of ids) if (await c.match(vkey(id))) have++; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
-  window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile };
+  window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile,
+    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight };
 })();

@@ -26,4 +26,5 @@ L’appli est écrite directement dans ces fichiers, sans étape de construction
 - `zip.js` : lecture et écriture des sauvegardes.
 - `backup.js` : écran de sauvegarde.
 - `maj.js` : détection et affichage des nouvelles versions.
+- `sync.js` : synchronisation entre appareils (Supabase) : fiches dans les deux sens, copies allégées des vidéos ; les originaux ne quittent pas l’appareil qui les a importés.
 - `sw.js` : démarrage hors connexion. Augmenter `VERSION` à chaque modification, sinon les téléphones ne reçoivent pas la mise à jour.

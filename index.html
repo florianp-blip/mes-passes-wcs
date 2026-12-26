@@ -214,7 +214,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 .maj{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:calc(100% - 24px);max-width:756px;margin:12px auto 0;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45);font-size:15px;font-weight:600}.maj span{flex:1}.maj .btn{flex:none;min-height:44px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px);font-size:15px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
 .toast button{flex:none;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
-.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}@media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
+.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#sy .linkbtn,#sy .hint+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}@media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
 </style>
 
 <header class="top">
@@ -258,6 +258,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <label class="btn" id="g-add" style="margin-top:8px"><input type="file" id="g-file" class="vh-in" accept="video/*" multiple>Importer des vidéos</label>
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
+    <div class="offcard" id="g-sync" hidden><div><b id="g-synct"></b><span id="g-syncs"></span></div><button class="btn sm" id="g-syncgo">Préparer</button></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
     <div class="gtool"><div class="seg gshow" id="g-show" role="group" aria-label="Vidéos à afficher"><button type="button" data-gshow="all">Toutes</button><button type="button" data-gshow="none">Sans passe</button><button type="button" data-gshow="some">Avec passe</button></div><button type="button" class="chip sm" id="g-todo" aria-pressed="false">À traiter</button><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
@@ -357,9 +358,17 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
   <div class="sbody wrap">
     <div class="bkcard" id="bk-retry" hidden><b>As-tu bien le fichier ?</b><span id="bk-retryt"></span><button class="btn sm" id="bk-resplit">Recommencer en fichiers plus petits</button><button class="btn ghost sm" id="bk-ok">Je l’ai bien dans Fichiers</button></div>
     <div class="bkcard" id="bk-install" hidden><b>Installe l’appli sur ton écran d’accueil</b><span>Dans Safari, touche le bouton Partager puis « Sur l’écran d’accueil », et ouvre ensuite l’appli depuis son icône. C’est là que tes passes et tes vidéos sont gardées durablement ; dans Safari, elles peuvent être effacées.</span></div>
+    <section class="st" id="sy"><h3>Synchronisation</h3>
+      <div id="sy-off"><p class="hint">Retrouve tes passes sur ton iPhone et ton Mac. Connecte-toi avec le même compte sur les deux, en commençant par l’appareil qui a tes passes.</p>
+        <form id="sy-form"><label class="fld"><span>Adresse e-mail</span><input id="sy-mail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld"><span>Mot de passe</span><input id="sy-pw" type="password" autocomplete="current-password"></label><button class="btn wide" id="sy-go">Se connecter</button></form></div>
+      <p id="sy-msg" class="upmsg" hidden role="status"></p>
+      <div id="sy-on" hidden><dl class="info" style="margin:6px 0 14px"><div class="row"><dt>Compte</dt><dd id="sy-acc"></dd></div><div class="row"><dt>Passes</dt><dd id="sy-doc"></dd></div><div class="row"><dt>Vidéos en ligne</dt><dd id="sy-net"></dd></div><div class="row"><dt>Vidéos sur cet appareil</dt><dd id="sy-loc"></dd></div></dl>
+        <p id="sy-vid" class="upmsg" hidden role="status"></p><p id="sy-preph" class="hint" hidden></p><button class="btn wide" id="sy-prep" hidden></button>
+        <button class="btn ghost wide" id="sy-now">Synchroniser maintenant</button><button class="linkbtn" id="sy-out">Se déconnecter</button></div>
+    </section>
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>
     <section class="st"><h3>Sauvegarder</h3>
-      <p class="hint">Tes passes et tes vidéos ne sont que sur ce téléphone. Crée une sauvegarde de temps en temps et range-la dans iCloud Drive : elle tient dans un seul fichier et te permet de tout récupérer, y compris sur un autre appareil.</p>
+      <p class="hint">Même avec la synchro, garde une sauvegarde : une suppression se répercute sur tous tes appareils, et les vidéos en ligne ne sont que des copies allégées. Crée-la de temps en temps sur l’iPhone, qui a les originaux, et range-la dans iCloud Drive. Elle tient dans un seul fichier et te permet de tout récupérer, y compris sur un autre appareil.</p>
       <p id="bk-last" class="hint"></p>
       <button class="btn wide" id="bk-make">Créer une sauvegarde</button>
       <div id="bk-prog" class="pbar" hidden><i></i></div><p id="bk-msg" class="upmsg" hidden></p>
@@ -740,7 +749,8 @@ function initSh(){
   $('#jobv').appendChild(v);sh={v,actx:null,dst:null};
   try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const a=new AC(),src=a.createMediaElementSource(v),d=a.createMediaStreamDestination();src.connect(d);sh.actx=a;sh.dst=d}}catch(e){sh.actx=null;sh.dst=null}
 }
-function shrink(file,onProg,ctl){
+function shrink(file,onProg,ctl,q){
+  const cap=q?q.cap:CAPB,vmax=q?q.max:3500000,vmin=q?q.min:700000;
   return new Promise((resolve,reject)=>{
     const v=sh.v,url=URL.createObjectURL(file);let rec=null,done=false,chunks=[],size=0,capped=false,stream=null,dur=0;
     const onVis=()=>{if(document.hidden)fail({code:'hidden'})};
@@ -756,7 +766,7 @@ function shrink(file,onProg,ctl){
       if(done)return;v.pause();
       dur=isFinite(v.duration)&&v.duration>0?v.duration:60;
       if(v.currentTime>0){await new Promise(r=>{const t=setTimeout(r,2500);v.onseeked=()=>{clearTimeout(t);v.onseeked=null;r()};v.currentTime=0})}
-      const a=96000,vb=Math.max(700000,Math.min(3500000,CAPB*8/dur-a)),long=vb<1600000?854:1280;
+      const a=96000,vb=Math.max(vmin,Math.min(vmax,cap*7.6/dur-a)),long=vb<(q?1100000:1600000)?854:1280;
       const W=v.videoWidth||1280,H=v.videoHeight||720,k=Math.min(1,long/Math.max(W,H));
       const cv=document.createElement('canvas');cv.width=Math.max(2,Math.round(W*k/2)*2);cv.height=Math.max(2,Math.round(H*k/2)*2);
       const g=cv.getContext('2d');g.drawImage(v,0,0,cv.width,cv.height);
@@ -764,7 +774,7 @@ function shrink(file,onProg,ctl){
       const mt=pickMT();if(!mt)return fail({code:'rec'});
       const bare=mt.indexOf('video/mp4')===0?'video/mp4':'video/webm';
       try{rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:Math.round(vb),audioBitsPerSecond:a})}catch(e){return fail({code:'rec'})}
-      rec.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);size+=e.data.size;if(size>=CAPB&&!capped){capped=true;stop()}}};
+      rec.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);size+=e.data.size;if(size>=cap&&!capped){capped=true;stop()}}};
       rec.onstop=()=>{if(done)return;done=true;const secs=v.currentTime;cleanup();resolve({blob:new Blob(chunks,{type:bare}),type:bare,capped:capped||secs<dur-1,secs,dur})};
       const draw=()=>{if(done||!rec||rec.state!=='recording')return;try{g.drawImage(v,0,0,cv.width,cv.height)}catch(e){}v.requestVideoFrameCallback?v.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
       v.ontimeupdate=()=>onProg(v.currentTime,dur);v.onended=stop;
@@ -885,7 +895,7 @@ function renderPill(){
   document.body.classList.toggle('hasjobs',show);$('#jobs').hidden=!show;if(!show)return;
   if(j){
     const n=jobs.length,blocked=j.status==='blocked';
-    $('#job-t').textContent=j.passId?`Vidéo pour « ${jobPassName(j)} »`:'Vidéo pour la galerie';
+    $('#job-t').textContent=j.sync?`Copie pour la synchro${j.sync.name?` : « ${j.sync.name} »`:''}`:j.passId?`Vidéo pour « ${jobPassName(j)} »`:'Vidéo pour la galerie';
     $('#job-s').textContent=(blocked?'En pause : touche Lancer pour reprendre':cap(jobLabel(j)))+(n>1?` · ${n-1} autre${n>2?'s':''} en file`:'');
     $('#job-p').style.width=(j.status==='running'&&j.d?Math.round(j.t/j.d*100):j.status==='upload'?100:0)+'%';
     $('#job-go').hidden=!blocked;$('#jobv').hidden=j.status!=='running';$('#job-x').hidden=false;$('#job-x').setAttribute('aria-label','Annuler cette compression');
@@ -900,8 +910,15 @@ function renderPill(){
 }
 function jobsChanged(){renderPill();if(view==='videos')renderGal();if(form&&!$('#edit').hidden)renderFormVids();if(cur&&!$('#detail').hidden)renderDetail()}
 function addJob(file,passId,info){jobs.push({id:Math.random().toString(36).slice(2,10),file,passId,info:info||null,status:'queued',t:0,d:0,ctl:null});jobsChanged();runJobs()}
+/* Ce que la synchro (sync.js) emprunte à l'appli : durée d'une vidéo, copie allégée, affichage d'une vidéo reçue. */
+function vidName(id){const g=inbox.find(x=>x.id===id);if(g)return galLabel(g);const p=passes.find(q=>(q.videos||[]).some(v=>v.id===id));return p?p.name:''}
+window.WCSVid={can:()=>canShrink()&&!!pickMT(),
+  prime(){initSh();primeAwake();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
+  probe:blob=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let t=0;const fin=d=>{clearTimeout(t);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(d)};t=setTimeout(()=>fin(0),8000);v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=u}),
+  light:(blob,id,q)=>new Promise((ok,ko)=>{jobs.push({id:Math.random().toString(36).slice(2,10),file:blob,passId:'__sync',info:null,status:'queued',t:0,d:0,ctl:null,sync:{ok,ko,q,name:vidName(id)}});jobsChanged();runJobs(true)}),
+  got(id){offline.add(id);document.querySelectorAll(`video[data-src="${id}"],.gimg[data-th="${id}"]`).forEach(el=>{delete el.dataset.h});hydrate();offStatus()}};
 function dropJob(j){const i=jobs.indexOf(j);if(i>=0)jobs.splice(i,1)}
-function cancelJob(j){if(!j)return;const st=j.ctl&&j.ctl.stop;j.status='cancel';dropJob(j);if(st)st();jobsChanged()}
+function cancelJob(j){if(!j)return;const st=j.ctl&&j.ctl.stop;j.status='cancel';dropJob(j);if(st)st();jobsChanged();if(j.sync)j.sync.ko({code:'cancel'})}
 function cancelJobs(passId){jobs.filter(j=>j.passId===passId).forEach(cancelJob)}
 function runJobs(user){
   if(jobBusy)return;
@@ -909,9 +926,10 @@ function runJobs(user){
   const j=jobs.find(x=>x.status==='queued');
   if(!j){renderPill();return}
   initSh();
-  if(!sh){jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
+  if(!sh){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
   jobBusy=true;j.status='running';j.t=0;j.d=0;const ctl={};j.ctl=ctl;renderPill();updJobRow(j);
-  shrink(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl).then(async r=>{
+  shrink(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync&&j.sync.q).then(async r=>{
+    if(j.sync){if(j.status!=='cancel'){dropJob(j);j.sync.ok(r)}return}
     if(r.blob.size>MAXB)throw {code:'still'};
     if(j.status==='cancel')return;
     j.status='upload';renderPill();updJobRow(j);
@@ -924,7 +942,7 @@ function runJobs(user){
     const c=e&&e.code;
     if(c==='cancel'||j.status==='cancel')return;
     if(c==='blocked'||c==='hidden'){jobs.forEach(x=>{if(x===j||x.status==='queued')x.status='blocked'});return}
-    dropJob(j);
+    dropJob(j);if(j.sync){j.sync.ko(e||{});return}
     toast(e&&e.up?upErr(e,j.file):c==='still'?`« ${j.file.name} » dépasse encore 100 Mo après compression : rogne-la dans Photos.`:`Impossible de compresser « ${j.file.name} » : rogne-la dans Photos puis réessaie.`,null,null,6000);
   }).finally(()=>{j.ctl=null;jobBusy=false;jobsChanged();runJobs()});
 }
@@ -949,7 +967,7 @@ function keepURL(id,u){vURL.delete(id);vURL.set(id,u);for(const [k,o] of vURL){i
 async function localURL(id){if(vURL.has(id)){const u=vURL.get(id);keepURL(id,u);return u}const c=await vcOpen();if(!c)return null;try{const r=await c.match(vkey(id));if(!r){offline.delete(id);return null}const b=await r.blob();if(!b.size)return null;offline.add(id);const u=URL.createObjectURL(b);keepURL(id,u);return u}catch(e){return null}}
 const thQ=[];let thBusy=0;const thIO=window.IntersectionObserver?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){thIO.unobserve(e.target);thQ.push(e.target);pumpThumbs()}}),{rootMargin:'300px 0px'}):null;
 function hydrate(){
-  document.querySelectorAll('video[data-src]:not([data-h])').forEach(async v=>{v.dataset.h='1';const id=v.dataset.src,frag=v.dataset.at?'#t='+v.dataset.at:'',u=await localURL(id);if(!document.contains(v))return;v.src=(u||vkey(id))+frag});
+  document.querySelectorAll('video[data-src]:not([data-h])').forEach(async v=>{v.dataset.h='1';const id=v.dataset.src,frag=v.dataset.at?'#t='+v.dataset.at:'',u=await localURL(id);if(!document.contains(v))return;if(!u&&window.WCSSync&&WCSSync.on){WCSSync.want(id);return}v.src=(u||vkey(id))+frag});
   document.querySelectorAll('.gimg[data-th]:not([data-h])').forEach(async el=>{el.dataset.h='1';const id=el.dataset.th,at=el.dataset.at||'0.1',k=id+'@'+at;
     if(tURL.has(k)){el.innerHTML=`<img alt="" src="${tURL.get(k)}">`;return}
     const c=await vcOpen();if(c){try{const r=await c.match(tkey(id,at));if(r){const u=URL.createObjectURL(await r.blob());tURL.set(k,u);if(document.contains(el))el.innerHTML=`<img alt="" src="${u}">`;return}}catch(e){}}
@@ -966,7 +984,7 @@ function allVidIds(){const s=new Set();inbox.forEach(g=>okId(g.id)&&s.add(g.id))
 const setT=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t};
 function offStatus(){
   const card=$('#g-off');if(!card)return;const miss=allVidIds().filter(id=>!offline.has(id)).length;card.hidden=!miss||!vcDone;if(!miss)return;
-  setT($('#g-offt'),`${miss} vidéo${miss>1?'s absentes':' absente'} de ce téléphone`);setT($('#g-offs'),'Importe une sauvegarde qui les contient : bouton Sauvegarde, en haut de l’écran Passes.');
+  setT($('#g-offt'),`${miss} vidéo${miss>1?'s absentes':' absente'} de cet appareil`);setT($('#g-offs'),window.WCSSync&&WCSSync.on?'Elles arrivent toutes seules dès que leur copie est prête sur l’appareil qui les a.':'Importe une sauvegarde qui les contient : bouton Sauvegarde, en haut de l’écran Passes.');
 }
 /* ---------- écran allumé pendant les conversions, téléchargements et envois ---------- */
 const NOSLEEP='data:video/mp4;base64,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';
@@ -1652,6 +1670,7 @@ show(location.hash.slice(1));
 })();
 }
 </script>
+<script src="sync.js"></script>
 <script src="maj.js"></script>
 <script src="backup.js"></script>
 </body></html>
