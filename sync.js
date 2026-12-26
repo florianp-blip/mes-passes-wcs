@@ -14,7 +14,6 @@
   let acc = null, st = null;                            // compte {at,rt,exp,uid,email} ; état {uid,cursor}
   let last = 0, errMsg = '', running = null, again = false;
   let remote = null, remoteAt = 0, plan = {}, vbusy = false, vAgain = false, vMsg = '', have = new Set(), full = false;
-  let send = false, ask = 0;                          // send : l'utilisateur a demandé d'envoyer les vidéos de cet appareil
   const wanted = [], skip = new Set();
 
   /* ---------- compte ---------- */
@@ -151,7 +150,7 @@
       }
       vMsg = '';
       for (const id of refs()) {
-        if (!send || document.hidden || full || saving()) break;
+        if (document.hidden || full || saving()) break;
         if (remote.has(id) || !have.has(id) || skip.has(id)) continue;
         if (state(id) !== 'prete') continue;
         const v = await ST.getVideo(id); if (!v) continue;
@@ -161,36 +160,18 @@
     } catch (e) { vMsg = e && e.code === 'quota_exceeded' ? 'Plus assez de place sur cet appareil pour toutes les vidéos.' : e && e.code === 'net' ? '' : said(e); if (e && !['net', 'server', 'paused', 'expired'].includes(e.code)) console.error('vidéos', e); }
     finally { vbusy = false; draw(); if (vAgain) { vAgain = false; videos(); } }
   }
-  // Vidéos en ligne qu'on peut retirer sans rien perdre : seulement celles que cet appareil possède.
-  const removable = () => remote ? [...remote.keys()].filter(id => have.has(id)) : [];
-  async function clear() {
-    const b = $('#sy-del'); b.disabled = true;
-    try {
-      have = await ST.localVideos(); const l = removable();
-      for (let k = 0; k < l.length; k += 50) {
-        const p = l.slice(k, k + 50); vMsg = `Suppression en ligne : ${k} sur ${l.length}…`; draw();
-        await api('/storage/v1/object/videos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: p.map(id => `${acc.uid}/${id}`) }) });
-      }
-      await list(); full = false; const left = removable().length;
-      vMsg = left ? `${pl(left, 'vidéo n’a', 'vidéos n’ont')} pas pu être supprimée${left > 1 ? 's' : ''} : réessaie.` : 'Les vidéos en ligne sont supprimées.';
-    } catch (e) { vMsg = said(e); }
-    b.disabled = false; ask = 0; draw();
-  }
-
   /* ---------- écran ---------- */
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   const set = (s, t) => { const e = $(s); if (e && e.textContent !== t) e.textContent = t; }, show = (s, on) => { const e = $(s); if (e && e.hidden === !!on) e.hidden = !on; };
   function draw() {
     const on = !!acc && !acc.dead; show('#sy-off', !on); show('#sy-on', on);
     if (!on) { if (acc && acc.dead) { say(said({ code: 'expired' }), true); if (!$('#sy-mail').value) $('#sy-mail').value = acc.email || ''; } return; }
-    const nd = ST.dirtyDocs().length, r = refs(), nr = remote ? r.filter(id => remote.has(id)).length : 0, nh = r.filter(id => have.has(id)).length, p = waiting('lourde'), big = waiting('gros').length, del = removable();
+    const nd = ST.dirtyDocs().length, r = refs(), nr = remote ? r.filter(id => remote.has(id)).length : 0, nh = r.filter(id => have.has(id)).length, p = waiting('lourde'), big = waiting('gros').length;
     set('#sy-acc', acc.email || 'connecté');
     set('#sy-doc', running ? 'Synchronisation…' : errMsg ? errMsg : nd ? pl(nd, 'modification') + ' à envoyer' : last ? `À jour, ${ago(last)}` : 'En attente');
-    set('#sy-net', remote ? (send || nr ? `${nr} sur ${r.length} (${mo(total())} sur 1 Go)` : 'Aucune') : '…'); set('#sy-loc', `${nh} sur ${r.length}`);
-    const m = [vMsg, send && p.length ? `${pl(p.length, 'vidéo est à alléger', 'vidéos sont à alléger')} avant l’envoi : ça se passe plus bas, le reste suivra tout seul.` : '', full ? 'L’espace gratuit d’1 Go est plein : les vidéos restantes ne seront pas copiées.' : '', big ? `${pl(big, 'vidéo est trop longue', 'vidéos sont trop longues')} pour être copiée${big > 1 ? 's' : ''} en ligne.` : '', ''].filter(Boolean).join(' ');
+    set('#sy-net', remote ? `${nr} sur ${r.length} (${mo(total())} sur 1 Go)` : '…'); set('#sy-loc', `${nh} sur ${r.length}`);
+    const m = [vMsg, p.length ? `${pl(p.length, 'vidéo sera envoyée', 'vidéos seront envoyées')} une fois allégée${p.length > 1 ? 's' : ''}.` : '', full ? 'L’espace gratuit d’1 Go est plein : les vidéos restantes ne seront pas copiées.' : '', big ? `${pl(big, 'vidéo est trop longue', 'vidéos sont trop longues')} pour être copiée${big > 1 ? 's' : ''} en ligne.` : '', ''].filter(Boolean).join(' ');
     set('#sy-vid', m); show('#sy-vid', !!m);
-    show('#sy-del', !send && del.length > 0); set('#sy-del', ask ? `Confirmer : supprimer ${pl(del.length, 'vidéo')} en ligne` : `Supprimer ${pl(del.length, 'vidéo')} en ligne (${mo(del.reduce((n, id) => n + (remote.get(id).taille || 0), 0))})`);
-    show('#sy-delh', !send && del.length > 0); set('#sy-delh', ask ? 'Touche encore une fois pour confirmer. Elles restent sur cet appareil.' : 'Elles restent toutes sur cet appareil. Tu pourras les renvoyer plus tard.');
   }
   function say(t, bad) { const m = $('#sy-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   $('#sy-form').addEventListener('submit', async e => {
@@ -201,8 +182,6 @@
     catch (x) { say(said(x), true); }
     b.disabled = false; draw();
   });
-  $('#sy-send').addEventListener('change', async e => { send = e.target.checked; ask = 0; vMsg = ''; await ST.setMeta('envoiVideos', send); draw(); if (send) videos(); });
-  $('#sy-del').addEventListener('click', () => { if (!ask) { ask = 1; draw(); setTimeout(() => { if (ask === 1) { ask = 0; draw(); } }, 8000); return; } ask = 2; clear(); });
   $('#sy-now').addEventListener('click', () => { skip.clear(); remoteAt = 0; sync(); });
   $('#sy-out').addEventListener('click', async () => {
     const a = acc; acc = null; await ST.setMeta('compte', null); draw(); say('Déconnecté. Tes passes restent sur cet appareil.');
@@ -220,5 +199,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(300); });
   addEventListener('online', () => soon(300));
   setInterval(() => { if (!document.hidden && acc && !acc.dead) sync(); }, 45000);
-  Promise.all([ST.ready, ST.getMeta('compte'), ST.getMeta('synchro'), ST.getMeta('tropGros'), ST.getMeta('envoiVideos')]).then(([, a, s, c, e]) => { send = !!e; $('#sy-send').checked = send; acc = a || null; st = s || null; plan = c || {}; draw(); if (acc) sync(); }).catch(() => { });
+  Promise.all([ST.ready, ST.getMeta('compte'), ST.getMeta('synchro'), ST.getMeta('tropGros')]).then(([, a, s, c]) => { acc = a || null; st = s || null; plan = c || {}; draw(); if (acc) sync(); }).catch(() => { });
 })();

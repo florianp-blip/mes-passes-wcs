@@ -53,8 +53,7 @@
     $('#bk-info').innerHTML =
       row('Passes', String(c.passes)) +
       row('Vidéos', c.have === c.videos ? String(c.videos) : `${c.have} sur ${c.videos} <span class="mute">(${c.videos - c.have} absente${c.videos - c.have > 1 ? 's' : ''} de cet appareil)</span>`) +
-      row('Poids des vidéos', size(w)) +
-      row('Place utilisée', size(s.usage)) +
+      row('Poids des vidéos', size(w)) +   // pas navigator.storage.estimate : Safari compte encore les vidéos remplacées ou supprimées
       row('Conservation', s.persisted ? 'Protégée : l’appareil ne l’effacera pas de lui-même' : standalone() ? 'Standard : l’appareil pourrait effacer les données s’il manque de place' : 'Dans le navigateur, les données peuvent être effacées : installe l’appli');
     unused = orph; drawUnused();
     $('#bk-last').textContent = last ? `Dernière sauvegarde : ${when(last)}.` : 'Aucune sauvegarde pour l’instant.';
@@ -80,7 +79,11 @@
   }
   function lockUI(on) { stopBtn(on); busy = on; $('#bk-make').disabled = on; if (on) { $('#bk-parts').innerHTML = ''; $('#bk-split').hidden = true; $('#bk-retry').hidden = true; } else bar($('#bk-prog'), null); }
   const notes = p => (p.missing ? ` ${nv(p.missing, p.missing > 1 ? ' absentes' : ' absente')} de cet appareil n’y ${p.missing > 1 ? 'sont' : 'est'} pas.` : '');
-  const make = () => (busy ? null : (halt = false, window.WCSAlleger && WCSAlleger.busy ? msg($('#bk-msg'), 'Termine d’abord l’allègement des vidéos.', true) : WCSStore.touch() ? next() : onComputer()));
+  const make = async () => {
+    if (busy) return; halt = false;
+    if (window.WCSAlleger && WCSAlleger.busy) { msg($('#bk-msg'), 'Préparation…'); if (!await WCSAlleger.pause()) return msg($('#bk-msg'), 'Termine d’abord l’allègement des vidéos.', true); }   // l'allègement automatique, lui, laisse la place et reprend après
+    return WCSStore.touch() ? next() : onComputer();
+  };
 
   /* ---------- téléphone : un fichier, un toucher, puis le suivant se prépare tout seul ---------- */
   async function next() {

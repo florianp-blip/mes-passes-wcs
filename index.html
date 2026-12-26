@@ -363,12 +363,12 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
         <form id="sy-form"><label class="fld"><span>Adresse e-mail</span><input id="sy-mail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld"><span>Mot de passe</span><input id="sy-pw" type="password" autocomplete="current-password"></label><button class="btn wide" id="sy-go">Se connecter</button></form></div>
       <p id="sy-msg" class="upmsg" hidden role="status"></p>
       <div id="sy-on" hidden><dl class="info" style="margin:6px 0 14px"><div class="row"><dt>Compte</dt><dd id="sy-acc"></dd></div><div class="row"><dt>Passes</dt><dd id="sy-doc"></dd></div><div class="row"><dt>Vidéos en ligne</dt><dd id="sy-net"></dd></div><div class="row"><dt>Vidéos sur cet appareil</dt><dd id="sy-loc"></dd></div></dl>
-        <label class="keep"><input type="checkbox" id="sy-send"><span>Envoyer les vidéos de cet appareil en ligne<br><span class="mute small">Désactivé, seules les passes se synchronisent. Active-le une fois tes vidéos allégées.</span></span></label><p id="sy-vid" class="upmsg" hidden role="status"></p><p id="sy-delh" class="hint" hidden></p><button class="btn danger wide" id="sy-del" hidden style="margin-bottom:10px"></button>
+        <p id="sy-vid" class="upmsg" hidden role="status"></p>
         <button class="btn ghost wide" id="sy-now">Synchroniser maintenant</button><button class="linkbtn" id="sy-out">Se déconnecter</button></div>
     </section>
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl><p id="bk-orpht" class="hint" hidden></p><button class="btn danger wide" id="bk-orph" hidden></button></section>
     <section class="st" id="al" hidden><h3>Alléger les vidéos</h3>
-      <p class="hint">Réenregistre les vidéos de l’appli en plus petit : sauvegarde plus courte, synchro plus rapide, place libérée. C’est définitif dans l’appli. Celles de l’app Photos ne sont pas touchées.</p>
+      <p class="hint">Les vidéos que tu importes sont allégées toutes seules, dans la qualité choisie ici. C’est définitif dans l’appli, mais celles de l’app Photos ne sont pas touchées.</p>
       <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="c">480p compact · 4 Mo/min</button><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
       <p class="hint" id="al-info"></p>
       <button class="btn wide" id="al-go" hidden></button><p id="al-msg" class="upmsg" hidden role="status"></p><button class="btn wide" id="al-res2" hidden>Reprendre</button><button class="linkbtn" id="al-log" hidden>Copier le diagnostic</button>
@@ -737,7 +737,7 @@ async function upload(files){
     if(mine&&okId(mine.id)){const c={id:mine.id,name:mine.name,size:mine.size,...vmeta(mine),k:newVk(mine.id)};if(mine.crop)c.crop=mine.crop;fm.videos.push(c);renderFormVids();toast(`« ${vlabel(mine)} » ajoutée une ${fm.videos.filter(x=>x.id===mine.id).length}ᵉ fois : enregistre, puis place un A–B différent sur chaque exemplaire.`,null,null,7000);continue}
     if(where){const m=dupMsg({name:f.name,label:info.label},where);dups.push(m);upMsg(dups.join(' '),true);toast(m,null,null,7000);continue}
     batch.push(info);upMsg(dups.join(' '),!!dups.length);
-    if(f.size>MAXB){if(canShrink())addJob(f,fm.id,info);else upMsg(`« ${f.name} » pèse ${mb(f.size)} : la limite est de 100 Mo et cet appareil ne sait pas la compresser. Rogne-la dans Photos puis réessaie.`,true);continue}
+    if(f.size>MAXB){if(WCSVid.can())addJob(f,fm.id,info);else upMsg(`« ${f.name} » pèse ${mb(f.size)} : la limite est de 100 Mo et cet appareil ne sait pas la compresser. Rogne-la dans Photos puis réessaie.`,true);continue}
     fm.busy++;upMsg(`Envoi de « ${f.name} » (${mb(f.size)})…`);
     try{
       const go=()=>upl(f,{type:vType(f)});
@@ -801,13 +801,14 @@ function shrink(file,onProg,ctl,q){
    Si une vidéo ne passe pas, on la réenregistre en la rejouant (shrink). Après trois échecs de suite, on n'essaie plus. */
 let cvP=null,fastKO=0;const canFast=()=>fastKO<3&&!!(window.VideoDecoder&&window.VideoEncoder);
 function loadConv(){return cvP||(cvP=new Promise((r,j)=>{const s=document.createElement('script');s.src='convert.js';s.onload=()=>window.WCSConvert?r():j({code:'nofast',why:'script'});s.onerror=()=>{cvP=null;j({code:'nofast',why:'script absent'})};document.head.appendChild(s)}))}
-async function lighten(file,onProg,ctl,q){
+async function lighten(file,onProg,ctl,q,own){
   if(canFast()){
     let stop=false;ctl.stop=()=>{stop=true};
     try{await loadConv();if(stop)throw {code:'cancel'};const r=await WCSConvert(file,q,onProg,ctl);fastKO=0;return {...r,fast:true}}
     catch(e){if(e&&(e.code==='cancel'||e.code==='hidden'))throw e;fastKO++;if(q.note)q.note('méthode rapide impossible : '+(e&&(e.why||e.code)));if(stop)throw {code:'cancel'}}
   }
-  initSh();if(!sh)throw {code:'rec',why:'aucune méthode'};return shrink(file,onProg,ctl,q);
+  if(q.fastOnly)throw {code:'nofast',why:'méthode rapide impossible'};   // allègement automatique : jamais en rejouant la vidéo
+  initSh();if(!sh)throw {code:'rec',why:'aucune méthode'};return shrink(file,onProg,ctl,own?null:q);
 }
 const jobs=[];let jobBusy=false;
 /* ---------- export d'un passage A–B avec la fiche ----------
@@ -948,7 +949,7 @@ async function sameVid2(A,B,dur){
 }
 /* Ce que sync.js et alleger.js empruntent à l'appli : durée d'une vidéo, version allégée, comparaison, affichage. */
 function vidName(id){const g=inbox.find(x=>x.id===id);if(g)return galLabel(g);const p=passes.find(q=>(q.videos||[]).some(v=>v.id===id));return p?p.name:''}
-window.WCSVid={resume(){fastKO=Math.min(fastKO,2);this.prime();runJobs(true)},fast:canFast,can:()=>canFast()||canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
+window.WCSVid={stopLight(){cancelJob(jobs.find(j=>j.sync))},resume(){fastKO=Math.min(fastKO,2);this.prime();runJobs(true)},fast:canFast,can:()=>canFast()||canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
   renew(id){const u=vURL.get(id);if(u&&!inUseURL(u)){vURL.delete(id);URL.revokeObjectURL(u)}},
   prime(){primeAwake();if(canFast()&&!sh)return;initSh();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
   probe:blob=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let t=0;const fin=d=>{clearTimeout(t);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(d)};t=setTimeout(()=>fin(0),8000);v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=u}),
@@ -962,10 +963,10 @@ function runJobs(user){
   if(user)jobs.forEach(x=>{if(x.status==='blocked')x.status='queued'});
   const j=jobs.find(x=>x.status==='queued');
   if(!j){renderPill();return}
-  if(!j.sync)initSh();
-  if(!sh&&!j.sync){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
+  if(!j.sync&&!canFast())initSh();
+  if(!sh&&!j.sync&&!canFast()){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
   jobBusy=true;j.status='running';j.t=0;j.d=0;if(j.sync&&j.sync.q.go)j.sync.q.go();const ctl={};j.ctl=ctl;renderPill();updJobRow(j);
-  (j.sync?lighten:shrink)(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync&&j.sync.q).then(async r=>{
+  lighten(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync?j.sync.q:WCSAlleger.setting(),!j.sync).then(async r=>{
     if(j.sync){if(j.status!=='cancel'){dropJob(j);j.sync.ok(r)}return}
     if(r.blob.size>MAXB)throw {code:'still'};
     if(j.status==='cancel')return;
@@ -1136,7 +1137,7 @@ async function galUpload(files){
     const where=findDup(info,batch);
     if(where){it.st='dup';if(where.some(x=>x.t==='batch')){it.msg='En double dans ta sélection : une seule copie est importée.'}else{it.msg=`Déjà importée ${dupWhere(where)}.`;it.go=dupGo(where)}impRender();continue}
     batch.push(info);
-    if(f.size>MAXB){if(canShrink()){addJob(f,null,info);it.st='job';it.msg='Trop lourde : compression en cours, elle apparaîtra dans « À classer » une fois prête.'}else{it.st='err';it.msg=`Pèse ${mb(f.size)}, au-delà de la limite, et cet appareil ne sait pas la compresser. Rogne-la dans Photos.`}impRender();continue}
+    if(f.size>MAXB){if(WCSVid.can()){addJob(f,null,info);it.st='job';it.msg='Trop lourde : compression en cours, elle apparaîtra dans « À classer » une fois prête.'}else{it.st='err';it.msg=`Pèse ${mb(f.size)}, au-delà de la limite, et cet appareil ne sait pas la compresser. Rogne-la dans Photos.`}impRender();continue}
     it.st='save';impRender();
     try{
       const go=()=>upl(f,{type:vType(f)});

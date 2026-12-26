@@ -26,7 +26,7 @@ L’appli est écrite directement dans ces fichiers, sans étape de construction
 - `zip.js` : lecture et écriture des sauvegardes.
 - `backup.js` : écran de sauvegarde.
 - `maj.js` : détection et affichage des nouvelles versions.
-- `sync.js` : synchronisation entre appareils (Supabase) : fiches dans les deux sens, vidéos légères ; les autres attendent d’être allégées.
-- `alleger.js` : réenregistre les vidéos en plus petit et les remplace sur place, après comparaison avec l’original.
+- `sync.js` : synchronisation entre appareils (Supabase) : fiches et vidéos partent toutes seules ; une vidéo lourde attend d’être allégée.
+- `alleger.js` : réenregistre les vidéos en plus petit dès leur importation et les remplace sur place, après comparaison avec l’original.
 - `convert.js` : conversion directe des vidéos, généré à partir de `outils/convert-src.js`. Contient [Mediabunny](https://github.com/Vanilagy/mediabunny) (licence MPL-2.0).
 - `sw.js` : démarrage hors connexion. Augmenter `VERSION` à chaque modification, sinon les téléphones ne reçoivent pas la mise à jour.

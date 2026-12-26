@@ -73,6 +73,7 @@
   }
 
   /* ---------- synchro : ce dont sync.js a besoin ---------- */
+  const uploadL = [];
   const writeL = [], recs0 = () => Object.values(M).flatMap(m => [...m.values()]);
   const okRec = r => /^[a-z]{1,30}$/.test(r.col) && /^[A-Za-z0-9_-]{1,64}$/.test(r.id);
   const dirtyDocs = () => recs0().filter(r => r.dirty && okRec(r));
@@ -133,6 +134,7 @@
       try { const c = await cacheP(); await c.put(vkey(id), new Response(blob, { headers: { 'Content-Type': type } })); }
       catch (e) { throw err(e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', e && e.name === 'QuotaExceededError' ? 'Plus assez de place sur l’iPhone pour cette vidéo.' : 'Impossible d’enregistrer la vidéo sur cet appareil.'); }
       try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
+      uploadL.forEach(f => { try { f(id); } catch (e) { } });
       return { id, url: vkey(id), sizeBytes: blob.size, contentType: type };
     },
     async delete(id) { try { const c = await cacheP(); await c.delete(vkey(id)); await setLight(id, false); } catch (e) { } return { deleted: true }; },
@@ -142,19 +144,20 @@
   /* Copies allégées reçues par la synchro : notées à part, pour ne jamais les confondre avec un original. */
   let lights = null;
   const lightMap = async () => lights || (lights = await getMeta('legeres') || {});
-  async function setLight(id, on) { const l = await lightMap(); if (!!l[id] === !!on) return; if (on) l[id] = 1; else delete l[id]; await setMeta('legeres', l); }
+  async function setLight(id, on) { const l = await lightMap(); if (!!l[id] === !!on) return; if (on) { l[id] = on; if (on > 1) small[id] = on; } else delete l[id]; await setMeta('legeres', l); }
   const lightIds = async () => Object.keys(await lightMap());
   async function localVideos() { const l = await assets.list(); return new Set(l.assets.map(a => a.id)); }
   async function getVideo(id) { const r = await (await cacheP()).match(vkey(id)); if (!r) return null; const b = await r.blob(); return b.size ? { blob: b, type: r.headers.get('Content-Type') || b.type || 'video/mp4' } : null; }
   async function putLight(id, blob, type) {           // n'écrase jamais une vidéo déjà présente
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return false;
     const c = await cacheP(); if (await hasVid(c, id)) return false;
-    await setLight(id, true);
+    await setLight(id, blob.size || 1);
     try { await c.put(vkey(id), new Response(blob, { headers: { 'Content-Type': type } })); return true; }
     catch (e) { await setLight(id, false); throw err(e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', 'Vidéo non enregistrée'); }
   }
   /* Remplace une vidéo par sa version allégée. L'ancienne reste en mémoire jusqu'à la relecture de la nouvelle. */
   const small = {};
+  getMeta('legeres').then(d => { for (const [id, n] of Object.entries(d || {})) if (n > 1) small[id] = n; }).catch(() => { });   // taille réelle des vidéos reçues
   getMeta('allegees').then(d => { for (const [id, x] of Object.entries(d || {})) if (x && x.size) small[id] = x.size; }).catch(() => { });
   async function replaceVideo(id, blob, type) {
     const old = await getVideo(id); if (!old || !blob.size) throw err('store_failed', 'Vidéo introuvable');
@@ -303,5 +306,5 @@
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const l = await localVideos(); have = ids.filter(id => l.has(id)).length; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
   window.WCSStore = { ready, backupPlan, backupPart, backupDate, videoInfo, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, touch,
-    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight, replaceVideo, tidy, orphans, dropOrphans, weight };
+    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), onUpload: f => uploadL.push(f), localVideos, getVideo, putLight, lightIds, dropLight, replaceVideo, tidy, orphans, dropOrphans, weight };
 })();
