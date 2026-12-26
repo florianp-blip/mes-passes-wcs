@@ -232,7 +232,7 @@
       if (vids.length && size + (sz.get(id) || GUESS) > max) break;
       const r = await c.match(vkey(id)); seen.push(id); if (!r) continue;
       const b = await r.blob(), type = r.headers.get('Content-Type') || b.type || 'video/mp4';
-      vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` }); size += b.size;
+      vids.push({ id, blob: b, type, name: `videos/${id}.${extOf(type)}` }); size += b.size; if (onp) onp(0);   // onp peut lever une erreur pour arrêter
     }
     const videos = {}; vids.forEach(v => { videos[v.id] = { file: v.name, type: v.type, size: v.blob.size }; });
     const json = { app: 'mes-passes-wcs', v: 1, exportedAt: new Date().toISOString(), cols, videos };
