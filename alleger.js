@@ -4,7 +4,8 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), ST = window.WCSStore, Mo = 1048576;
-  const Q = { 480: { long: 854, v: 750000, a: 64000 }, 540: { long: 960, v: 1100000, a: 64000 }, 720: { long: 1280, v: 1900000, a: 96000 } };
+  // total : débit visé son compris (méthode rapide) ; v et a servent aux estimations ; lent : débit image quand il faut rejouer la vidéo
+  const Q = { c: { nom: '480p compact', long: 854, v: 400000, a: 100000, total: 500000, hevc: true, lent: 600000 }, 480: { nom: '480p', long: 854, v: 750000, a: 100000 }, 720: { nom: '720p', long: 1280, v: 1900000, a: 100000 } };
   const size = n => n >= 1073741824 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' Go' : (n / Mo).toFixed(n < 10 * Mo ? 1 : 0).replace('.', ',') + ' Mo';
   const nv = n => `${n} vidéo${n > 1 ? 's' : ''}`, NOTE = 'wcs-alleger-essai';
   const ls = { get: () => { try { return localStorage.getItem(NOTE); } catch (e) { return null; } }, set: v => { try { v ? localStorage.setItem(NOTE, v) : localStorage.removeItem(NOTE); } catch (e) { } } };
@@ -13,12 +14,12 @@
   const log = t => { jr.push(new Date().toTimeString().slice(0, 8) + ' ' + t); jr = jr.slice(-80); try { localStorage.setItem(JK, JSON.stringify(jr)); } catch (e) { } };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   let step = () => { };
-  let cfg = { q: 480, ok: false, vague: false }, done = {}, have = new Set(), light = new Set(), run = false, trial = null, url = '', left = new Set();
+  let cfg = { q: 'c', v: 2, ok: false, vague: false }, done = {}, have = new Set(), light = new Set(), run = false, trial = null, url = '', left = new Set();
 
   // Une vidéo recadrée est agrandie à l'écran : on lui garde plus de détails.
-  function target(i) { const q = Q[cfg.q] || Q[480], k = Math.min(1280 / q.long, Math.max(1, i.zoom || 1)); return { long: Math.round(q.long * k), max: Math.round(q.v * k * k), min: 350000, a: q.a, cap: 95e6 }; }
+  function target(i) { const q = Q[cfg.q] || Q.c, k = Math.min(1280 / q.long, Math.max(1, i.zoom || 1)); return { long: Math.round(q.long * k), max: Math.round(q.v * k * k), min: 350000, a: q.a, cap: 95e6, ...(q.total ? { total: Math.round(q.total * k * k), hevc: true, lent: Math.round(q.lent * k * k) } : {}) }; }
   function need(id) {
-    if (!have.has(id) || light.has(id) || done[id] || left.has(id)) return false;
+    const d = done[id]; if (!have.has(id) || light.has(id) || left.has(id) || d && (d.size || d.skip === 'plantage' || d.q === cfg.q)) return false;   // jamais deux fois la même vidéo ; « déjà légère » ne vaut que pour la qualité d'alors
     const i = ST.videoInfo(id), t = target(i);
     return !i.size || i.size > 2 * Mo && (!i.dur || i.size * 8 / i.dur > (t.max + t.a) * 1.5);
   }
@@ -36,14 +37,14 @@
     log(`compression ${size(v.blob.size)} ${Math.round(dur)} s ${v.type}`); step('compression');
     const t0 = Date.now(), r = await WCSVid.light(v.blob, id, { ...t, note: log, wait: (c, why) => { log(`pause : ${c} ${why || ''}`); say('En pause. Touche « Reprendre » pour continuer.', true); $('#al-res2').hidden = false; }, go: () => step('compression') });
     const x = r.dur / Math.max(0.1, (Date.now() - t0) / 1000); if (r.dur > 3) { cfg.pace = cfg.pace ? cfg.pace * 0.6 + x * 0.4 : x; save(); }
-    log(`obtenu ${size(r.blob.size)} ${r.type} ${Math.round(r.secs)}/${Math.round(r.dur)} s, ${r.fast ? 'rapide' : 'lecture'} ×${x.toFixed(1)}${r.capped ? ' incomplet' : ''}`);
+    log(`obtenu ${size(r.blob.size)} ${r.type} ${Math.round(r.secs)}/${Math.round(r.dur)} s, ${r.fast ? 'rapide ' + (r.codec || '') : 'lecture'} ×${x.toFixed(1)}${r.capped ? ' incomplet' : ''}`);
     if (!r.blob.size || r.capped) throw Object.assign(new Error('copie incomplète'), { code: 'rec', why: r.blob.size ? 'incomplet' : 'vide' });
     step('vérification');
     if (r.blob.size > v.blob.size * 0.85) return { keep: true };
     const d = await WCSVid.probe(r.blob); if (d > 0 && Math.abs(d - r.dur) > Math.max(1, r.dur * 0.04)) throw Object.assign(new Error('durée différente'), { code: 'rec', why: `durée ${d.toFixed(1)} au lieu de ${r.dur.toFixed(1)} s` });   // décalerait les A–B
     const same = await WCSVid.same(v.blob, r.blob, r.dur);   // 'oui', 'non', ou '?' si l'appareil ne sait pas comparer
     log('comparaison ' + same);
-    return { blob: r.blob, type: r.type, was: v.blob.size, same, fast: !!r.fast };
+    return { blob: r.blob, type: r.type, was: v.blob.size, same, fast: !!r.fast, codec: r.codec || '' };
   }
   async function keep(id, info) { done[id] = info; await ST.setMeta('allegees', done); }
   async function replace(id, r) {
@@ -57,11 +58,11 @@
   function draw() {
     const l = todo(), n = l.length, s = sums(l), kept = Object.values(done).filter(x => x.size), won = kept.reduce((a, x) => a + x.was - x.size, 0);
     $('#al').hidden = !have.size && !run && !trial;
-    document.querySelectorAll('#al-q button').forEach(b => { const on = +b.dataset.q === cfg.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = run || !!trial; });
+    document.querySelectorAll('#al-q button').forEach(b => { const on = b.dataset.q === String(cfg.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = run || !!trial; });
     $('#al-q').hidden = !n && !trial;
     const here = ST.videoIds().filter(id => have.has(id)), all = here.reduce((a, id) => a + ST.videoInfo(id).size, 0);
     $('#al-info').textContent = (n ? `Tes ${nv(here.length)} prennent ${size(all)}. Il en reste ${n} à alléger : environ ${size(Math.max(0, all - s.was + s.will))} en tout à la fin. Compte ${s.min} min, appli ouverte.` : `Toutes tes vidéos sont légères : ${size(all)} pour ${nv(here.length)}.`) + (kept.length ? ` Déjà gagné : ${size(Math.max(0, won))} sur ${nv(kept.length)}.` : '');
-    const go = $('#al-go'); go.hidden = !n || run || !!trial; go.textContent = cfg.ok ? `Alléger ${nv(n)}` : cfg.redo ? 'Essayer la méthode rapide sur une vidéo' : 'Essayer sur une vidéo';
+    const go = $('#al-go'); go.hidden = !n || run || !!trial; go.textContent = cfg.ok ? `Alléger ${nv(n)}` : cfg.redo ? 'Essayer le réglage compact' : 'Essayer sur une vidéo';
     $('#al-trial').hidden = !trial; $('#al-log').hidden = !jr.length;
     const c = $('#g-sync'), show = n > 0 && cfg.ok && !run && !trial; c.hidden = !show; $('#g-synct').textContent = `${nv(n)} à alléger`; $('#g-syncs').textContent = `Environ ${size(s.will)} au lieu de ${size(s.was)}, ${s.min} min.`;
   }
@@ -71,7 +72,7 @@
     if (run || trial) return;
     if (window.WCSBackup && WCSBackup.busy) { say('Termine d’abord la sauvegarde en cours.', true); return; }
     if (!WCSVid.can()) { say('Cet appareil ne sait pas alléger les vidéos.', true); return; }
-    WCSVid.prime(); run = true; say('Préparation…'); await load(); log(`--- ${all ? 'tout' : 'essai'} ${cfg.q}p, ${todo().length} à faire${cfg.vague ? ', sans comparaison' : ''}`);
+    WCSVid.prime(); run = true; say('Préparation…'); await load(); log(`--- ${all ? 'tout' : 'essai'} ${(Q[cfg.q] || Q.c).nom}, ${todo().length} à faire${cfg.vague ? ', sans comparaison' : ''}`);
     const crash = ls.get(); if (crash) { ls.set(null); log('interrompu la fois précédente'); const t = cfg.tries || (cfg.tries = {}); t[crash] = (t[crash] || 0) + 1; save(); if (t[crash] >= 2 && have.has(crash) && !done[crash]) await keep(crash, { skip: 'plantage' }); }   // interrompue deux fois : on la laisse telle quelle
     let l = todo(), k = 0, ok = 0, odd = 0, err = ''; const n = l.length;
     if (!all) l = l.sort((a, b) => ST.videoInfo(b).size - ST.videoInfo(a).size);
@@ -84,7 +85,7 @@
         catch (e) { if (e && (e.code === 'cancel' || e.code === 'store_failed')) throw e; log(`échec ${e && (e.code || e.name)} ${e && (e.why || e.message) || ''}, nouvel essai`); step('nouvel essai'); await wait(2500); r = await shrink(id); }
         ls.set(null);
         if (!r) continue;
-        if (r.keep) { await keep(id, { skip: 'deja' }); continue; }
+        if (r.keep) { await keep(id, { skip: 'deja', q: cfg.q }); continue; }
         if (!all) { trial = r.same === 'non' ? null : { id, r }; if (!trial) err = 'L’essai n’est pas fidèle à la vidéo d’origine : rien n’a été remplacé.'; break; }
         if (r.same === 'non' || r.same === '?' && (!cfg.vague || r.fast && !cfg.fastOK)) {   // sans comparaison, seulement par une méthode déjà validée à l'œil
           odd++; left.add(id); continue; }
@@ -95,7 +96,7 @@
       }
     }
     run = false; $('#al-res2').hidden = true; log(`fin : ${ok} allégées, ${odd} gardées`); await load();
-    if (trial) { const i = trial.r; url = URL.createObjectURL(i.blob); $('#al-v').src = url + '#t=0.1'; $('#al-res').textContent = `« ${WCSVid.name(trial.id) || 'Vidéo'} » : ${size(i.was)} → ${size(i.blob.size)}. Regarde-la, surtout les mains et les pieds. Rien n’est encore remplacé.`; say(''); }
+    if (trial) { const i = trial.r; url = URL.createObjectURL(i.blob); $('#al-v').src = url + '#t=0.1'; $('#al-res').textContent = `« ${WCSVid.name(trial.id) || 'Vidéo'} » : ${size(i.was)} → ${size(i.blob.size)}. Regarde-la et écoute-la, surtout les mains et les pieds.${i.codec === 'avc' && (Q[cfg.q] || Q.c).hevc ? ' (Ton iPhone n’a pas accepté le HEVC, elle est en H.264.)' : ''} Rien n’est encore remplacé.`; say(''); }
     else if (err === 'stop') say(all ? `Arrêté${ok ? ` après ${nv(ok)}` : ''}. Tu peux reprendre quand tu veux.` : 'Arrêté : rien n’a été remplacé.');
     else if (err) say(err, true);
     else if (all) say(`${nv(ok)} allégée${ok > 1 ? 's' : ''}.${odd ? ` ${nv(odd)} gardée${odd > 1 ? 's' : ''} telle${odd > 1 ? 's' : ''} quelle${odd > 1 ? 's' : ''}, car la copie n’était pas sûre. Nouvel essai à la prochaine ouverture.` : ''}`);
@@ -119,10 +120,10 @@
     await load(); if (todo().length) start(true); else { say('1 vidéo allégée.'); draw(); }
   });
   $('#al-no').addEventListener('click', () => { endTrial(); say('Rien n’a été remplacé. Choisis une meilleure qualité si tu veux refaire un essai.'); draw(); });
-  $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: +b.dataset.q, ok: false, vague: false, tries: cfg.tries, pace: cfg.pace, fastOK: cfg.fastOK }; save(); say(''); draw(); });
+  $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: b.dataset.q, v: 2, ok: false, vague: false, tries: cfg.tries, pace: cfg.pace, fastOK: cfg.fastOK }; save(); say(''); draw(); });
   $('#b-bk').addEventListener('click', refresh);
   document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', () => setTimeout(refresh, 300)));
   window.WCSAlleger = { get busy() { return run || !!trial; }, needs: need };
-  Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = Object.assign(cfg, c); done = d || {}; if (cfg.ok && !cfg.seen && !cfg.fastOK && WCSVid.fast()) { cfg.ok = false; cfg.redo = true; cfg.pace = 0; }   // méthode plus rapide, à valider une fois
+  Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = c.v === 2 ? Object.assign(cfg, c) : { ...cfg, tries: c.tries, pace: c.pace, redo: true }; done = d || {}; if (cfg.ok && !cfg.seen && !cfg.fastOK && WCSVid.fast()) { cfg.ok = false; cfg.redo = true; cfg.pace = 0; }   // méthode plus rapide, à valider une fois
     ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).catch(() => { });
 })();

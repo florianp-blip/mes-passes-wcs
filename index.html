@@ -369,7 +369,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>
     <section class="st" id="al" hidden><h3>Alléger les vidéos</h3>
       <p class="hint">Réenregistre les vidéos de l’appli en plus petit : sauvegarde plus courte, synchro plus rapide, place libérée. C’est définitif dans l’appli. Celles de l’app Photos ne sont pas touchées.</p>
-      <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="540">540p · 9 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
+      <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="c">480p compact · 4 Mo/min</button><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
       <p class="hint" id="al-info"></p>
       <button class="btn wide" id="al-go" hidden></button><p id="al-msg" class="upmsg" hidden role="status"></p><button class="btn wide" id="al-res2" hidden>Reprendre</button><button class="linkbtn" id="al-log" hidden>Copier le diagnostic</button>
       <div id="al-trial" hidden><p class="hint" id="al-res"></p><video id="al-v" controls playsinline style="display:block;width:100%;max-height:60vh;background:#000;border-radius:14px;margin:10px 0"></video><button class="btn wide" id="al-yes">Ça me va : tout alléger comme ça</button><button class="btn ghost wide" id="al-no" style="margin-top:10px">Non, garder l’originale</button></div>
@@ -760,7 +760,7 @@ function initSh(){
   try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const a=new AC(),src=a.createMediaElementSource(v),d=a.createMediaStreamDestination();src.connect(d);sh.actx=a;sh.dst=d}}catch(e){sh.actx=null;sh.dst=null}
 }
 function shrink(file,onProg,ctl,q){
-  const cap=q?q.cap:CAPB,vmax=q?q.max:3500000,vmin=q?q.min:700000;
+  const cap=q?q.cap:CAPB,vmax=q?(q.lent||q.max):3500000,vmin=q?q.min:700000;
   return new Promise((resolve,reject)=>{
     const v=sh.v,url=URL.createObjectURL(file);let rec=null,done=false,chunks=[],size=0,capped=false,stream=null,dur=0;
     const onVis=()=>{if(document.hidden)fail({code:'hidden'})};
