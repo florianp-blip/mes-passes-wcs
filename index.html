@@ -371,7 +371,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
       <p class="hint">Réenregistre les vidéos de l’appli en plus petit : sauvegarde plus courte, synchro plus rapide, place libérée. C’est définitif dans l’appli. Celles de l’app Photos ne sont pas touchées.</p>
       <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="540">540p · 9 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
       <p class="hint" id="al-info"></p>
-      <button class="btn wide" id="al-go" hidden></button><p id="al-msg" class="upmsg" hidden role="status"></p>
+      <button class="btn wide" id="al-go" hidden></button><p id="al-msg" class="upmsg" hidden role="status"></p><button class="btn wide" id="al-res2" hidden>Reprendre</button><button class="linkbtn" id="al-log" hidden>Copier le diagnostic</button>
       <div id="al-trial" hidden><p class="hint" id="al-res"></p><video id="al-v" controls playsinline style="display:block;width:100%;max-height:60vh;background:#000;border-radius:14px;margin:10px 0"></video><button class="btn wide" id="al-yes">Ça me va : tout alléger comme ça</button><button class="btn ghost wide" id="al-no" style="margin-top:10px">Non, garder l’originale</button></div>
     </section>
     <section class="st"><h3>Sauvegarder</h3>
@@ -763,16 +763,19 @@ function shrink(file,onProg,ctl,q){
   return new Promise((resolve,reject)=>{
     const v=sh.v,url=URL.createObjectURL(file);let rec=null,done=false,chunks=[],size=0,capped=false,stream=null,dur=0;
     const onVis=()=>{if(document.hidden)fail({code:'hidden'})};
-    const cleanup=()=>{clearTimeout(wd);try{v.pause()}catch(e){}v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(url);if(stream)stream.getVideoTracks().forEach(t=>t.stop());document.removeEventListener('visibilitychange',onVis);v.ontimeupdate=v.onended=v.onerror=null;ctl.stop=null};
+    const cleanup=()=>{clearTimeout(wd);clearInterval(dog);try{v.pause()}catch(e){}v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(url);if(stream)stream.getVideoTracks().forEach(t=>t.stop());document.removeEventListener('visibilitychange',onVis);v.ontimeupdate=v.onended=v.onerror=v.onseeked=null;ctl.stop=null};
     const fail=e=>{if(done)return;done=true;try{if(rec&&rec.state!=='inactive')rec.stop()}catch(_){}cleanup();reject(e)};
-    const stop=()=>{if(rec&&rec.state==='recording'){try{rec.requestData()}catch(e){}rec.stop()}};
+    const stop=()=>{if(rec&&rec.state==='recording'){try{rec.requestData()}catch(e){}rec.stop();setTimeout(()=>{if(!done)fail({code:'rec',why:'enregistreur muet'})},8000)}};
     ctl.stop=()=>fail({code:'cancel'});
-    const wd=setTimeout(()=>{if(!done&&(!rec||rec.state!=='recording'))fail({code:'blocked'})},15000);
+    const wd=setTimeout(()=>{if(!done&&(!rec||rec.state!=='recording'))fail({code:'blocked',why:'lecture non démarrée'})},15000);
+    /* iOS peut figer la lecture ou oublier de signaler la fin : on relance, puis on met en pause plutôt que d'attendre sans fin. */
+    let lastT=-1,lastAt=Date.now(),kicked=false;const dog=setInterval(()=>{if(done||!rec||rec.state!=='recording')return;const t=v.currentTime;if(t!==lastT){lastT=t;lastAt=Date.now();kicked=false;return}const s=Date.now()-lastAt;if(s>2500&&(v.ended||t>=dur-.3)){stop();return}if(s>4000&&!kicked){kicked=true;if(sh.actx)sh.actx.resume().catch(()=>{});const p=v.play();if(p&&p.catch)p.catch(()=>{})}if(s>10000)fail({code:'blocked',why:'lecture figée à '+Math.round(t)+' s'})},1000);
     if(sh.actx&&sh.actx.state!=='running')sh.actx.resume().catch(()=>{});
     v.muted=!sh.dst;v.onerror=()=>fail({code:'read'});v.src=url;
     const first=v.play();
     Promise.resolve(first).then(async()=>{
       if(done)return;v.pause();
+      if(sh.actx&&sh.actx.state!=='running'){await Promise.race([sh.actx.resume().catch(()=>{}),sleep(2000)]);if(done)return;if(sh.actx.state!=='running')return fail({code:'blocked',why:'son '+sh.actx.state})}
       dur=isFinite(v.duration)&&v.duration>0?v.duration:60;
       if(v.currentTime>0){await new Promise(r=>{const t=setTimeout(r,2500);v.onseeked=()=>{clearTimeout(t);v.onseeked=null;r()};v.currentTime=0})}
       const a=q?q.a:96000,vb=Math.max(vmin,Math.min(vmax,cap*7.6/dur-a)),long=q?q.long:vb<1600000?854:1280;
@@ -788,9 +791,9 @@ function shrink(file,onProg,ctl,q){
       const draw=()=>{if(done||!rec||rec.state!=='recording')return;try{g.drawImage(v,0,0,cv.width,cv.height)}catch(e){}v.requestVideoFrameCallback?v.requestVideoFrameCallback(draw):requestAnimationFrame(draw)};
       v.ontimeupdate=()=>onProg(v.currentTime,dur);v.onended=stop;
       document.addEventListener('visibilitychange',onVis);
-      try{await v.play()}catch(e){return fail({code:'blocked'})}
+      try{await v.play()}catch(e){return fail({code:'blocked',why:'reprise refusée'})}
       if(done)return;rec.start(500);draw();
-    },e=>fail({code:e&&e.name==='NotAllowedError'?'blocked':'read'}));
+    },e=>fail({code:e&&e.name==='NotAllowedError'?'blocked':'read',why:e&&e.name}));
   });
 }
 const jobs=[];let jobBusy=false;
@@ -923,8 +926,8 @@ function addJob(file,passId,info){jobs.push({id:Math.random().toString(36).slice
 async function sameVid2(A,B,dur){
   const shot=async(blob,ts)=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
     const ev=(n,ms)=>new Promise((r,j)=>{const t=setTimeout(()=>j(new Error(n)),ms);v.addEventListener(n,()=>{clearTimeout(t);r()},{once:true});v.addEventListener('error',()=>{clearTimeout(t);j(new Error('error'))},{once:true})});
-    try{const p=ev('loadeddata',12000);v.src=u;v.load();await p;const cv=document.createElement('canvas');cv.width=cv.height=24;const g=cv.getContext('2d',{willReadFrequently:true}),out=[];
-      for(const t of ts){const s=ev('seeked',8000);v.currentTime=t;await s;await sleep(80);if(Math.abs(v.currentTime-t)>0.6)throw new Error('seek');g.drawImage(v,0,0,24,24);const d=g.getImageData(0,0,24,24).data,a=[];for(let i=0;i<d.length;i+=4)a.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);out.push(a)}return out}
+    try{const p=ev('loadedmetadata',6000);v.src=u;v.load();await p;try{await Promise.race([v.play(),sleep(1500)]);v.pause()}catch(e){}const cv=document.createElement('canvas');cv.width=cv.height=24;const g=cv.getContext('2d',{willReadFrequently:true}),out=[];
+      for(const t of ts){const s=ev('seeked',4000);v.currentTime=t;await s;await sleep(80);if(Math.abs(v.currentTime-t)>0.6)throw new Error('seek');g.drawImage(v,0,0,24,24);const d=g.getImageData(0,0,24,24).data,a=[];for(let i=0;i<d.length;i+=4)a.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);out.push(a)}return out}
     finally{v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u)}};
   const ts=[.2,.5,.8].map(k=>Math.round(dur*k*100)/100);let a,b;
   try{a=await shot(A,ts);b=await shot(B,ts)}catch(e){return '?'}
@@ -932,7 +935,7 @@ async function sameVid2(A,B,dur){
 }
 /* Ce que sync.js et alleger.js empruntent à l'appli : durée d'une vidéo, version allégée, comparaison, affichage. */
 function vidName(id){const g=inbox.find(x=>x.id===id);if(g)return galLabel(g);const p=passes.find(q=>(q.videos||[]).some(v=>v.id===id));return p?p.name:''}
-window.WCSVid={can:()=>canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
+window.WCSVid={resume(){this.prime();runJobs(true)},can:()=>canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
   renew(id){const u=vURL.get(id);if(u&&!inUseURL(u)){vURL.delete(id);URL.revokeObjectURL(u)}},
   prime(){initSh();primeAwake();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
   probe:blob=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let t=0;const fin=d=>{clearTimeout(t);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(d)};t=setTimeout(()=>fin(0),8000);v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=u}),
@@ -948,7 +951,7 @@ function runJobs(user){
   if(!j){renderPill();return}
   initSh();
   if(!sh){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
-  jobBusy=true;j.status='running';j.t=0;j.d=0;const ctl={};j.ctl=ctl;renderPill();updJobRow(j);
+  jobBusy=true;j.status='running';j.t=0;j.d=0;if(j.sync&&j.sync.q.go)j.sync.q.go();const ctl={};j.ctl=ctl;renderPill();updJobRow(j);
   shrink(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync&&j.sync.q).then(async r=>{
     if(j.sync){if(j.status!=='cancel'){dropJob(j);j.sync.ok(r)}return}
     if(r.blob.size>MAXB)throw {code:'still'};
@@ -962,7 +965,7 @@ function runJobs(user){
   }).catch(e=>{
     const c=e&&e.code;
     if(c==='cancel'||j.status==='cancel')return;
-    if(c==='blocked'||c==='hidden'){jobs.forEach(x=>{if(x===j||x.status==='queued')x.status='blocked'});return}
+    if(c==='blocked'||c==='hidden'){if(j.sync&&j.sync.q.wait)j.sync.q.wait(c,e.why);jobs.forEach(x=>{if(x===j||x.status==='queued')x.status='blocked'});return}
     dropJob(j);if(j.sync){j.sync.ko(e||{});return}
     toast(e&&e.up?upErr(e,j.file):c==='still'?`« ${j.file.name} » dépasse encore 100 Mo après compression : rogne-la dans Photos.`:`Impossible de compresser « ${j.file.name} » : rogne-la dans Photos puis réessaie.`,null,null,6000);
   }).finally(()=>{j.ctl=null;jobBusy=false;jobsChanged();runJobs()});
