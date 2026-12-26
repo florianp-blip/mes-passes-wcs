@@ -363,7 +363,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
         <form id="sy-form"><label class="fld"><span>Adresse e-mail</span><input id="sy-mail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld"><span>Mot de passe</span><input id="sy-pw" type="password" autocomplete="current-password"></label><button class="btn wide" id="sy-go">Se connecter</button></form></div>
       <p id="sy-msg" class="upmsg" hidden role="status"></p>
       <div id="sy-on" hidden><dl class="info" style="margin:6px 0 14px"><div class="row"><dt>Compte</dt><dd id="sy-acc"></dd></div><div class="row"><dt>Passes</dt><dd id="sy-doc"></dd></div><div class="row"><dt>Vidéos en ligne</dt><dd id="sy-net"></dd></div><div class="row"><dt>Vidéos sur cet appareil</dt><dd id="sy-loc"></dd></div></dl>
-        <p id="sy-vid" class="upmsg" hidden role="status"></p>
+        <label class="keep"><input type="checkbox" id="sy-send"><span>Envoyer les vidéos de cet appareil en ligne<br><span class="mute small">Désactivé, seules les passes se synchronisent. Active-le une fois tes vidéos allégées.</span></span></label><p id="sy-vid" class="upmsg" hidden role="status"></p><p id="sy-delh" class="hint" hidden></p><button class="btn danger wide" id="sy-del" hidden style="margin-bottom:10px"></button>
         <button class="btn ghost wide" id="sy-now">Synchroniser maintenant</button><button class="linkbtn" id="sy-out">Se déconnecter</button></div>
     </section>
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>

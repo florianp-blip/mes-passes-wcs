@@ -56,10 +56,11 @@
   const say = (t, bad) => { const m = $('#al-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('bad', !!bad); };
   function draw() {
     const l = todo(), n = l.length, s = sums(l), kept = Object.values(done).filter(x => x.size), won = kept.reduce((a, x) => a + x.was - x.size, 0);
-    $('#al').hidden = !n && !kept.length && !run && !trial;
+    $('#al').hidden = !have.size && !run && !trial;
     document.querySelectorAll('#al-q button').forEach(b => { const on = +b.dataset.q === cfg.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = run || !!trial; });
     $('#al-q').hidden = !n && !trial;
-    $('#al-info').textContent = (n ? `${nv(n)} à alléger : ${s.was ? size(s.was) : 'taille inconnue'} aujourd’hui, environ ${size(s.will)} après. Compte ${s.min} min, appli ouverte.` : 'Toutes tes vidéos sont légères.') + (kept.length ? ` Déjà gagné : ${size(Math.max(0, won))} sur ${nv(kept.length)}.` : '');
+    const here = ST.videoIds().filter(id => have.has(id)), all = here.reduce((a, id) => a + ST.videoInfo(id).size, 0);
+    $('#al-info').textContent = (n ? `Tes ${nv(here.length)} prennent ${size(all)}. Il en reste ${n} à alléger : environ ${size(Math.max(0, all - s.was + s.will))} en tout à la fin. Compte ${s.min} min, appli ouverte.` : `Toutes tes vidéos sont légères : ${size(all)} pour ${nv(here.length)}.`) + (kept.length ? ` Déjà gagné : ${size(Math.max(0, won))} sur ${nv(kept.length)}.` : '');
     const go = $('#al-go'); go.hidden = !n || run || !!trial; go.textContent = cfg.ok ? `Alléger ${nv(n)}` : cfg.redo ? 'Essayer la méthode rapide sur une vidéo' : 'Essayer sur une vidéo';
     $('#al-trial').hidden = !trial; $('#al-log').hidden = !jr.length;
     const c = $('#g-sync'), show = n > 0 && cfg.ok && !run && !trial; c.hidden = !show; $('#g-synct').textContent = `${nv(n)} à alléger`; $('#g-syncs').textContent = `Environ ${size(s.will)} au lieu de ${size(s.was)}, ${s.min} min.`;
@@ -121,7 +122,7 @@
   $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: +b.dataset.q, ok: false, vague: false, tries: cfg.tries, pace: cfg.pace, fastOK: cfg.fastOK }; save(); say(''); draw(); });
   $('#b-bk').addEventListener('click', refresh);
   document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', () => setTimeout(refresh, 300)));
-  window.WCSAlleger = { get busy() { return run || !!trial; } };
+  window.WCSAlleger = { get busy() { return run || !!trial; }, needs: need };
   Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = Object.assign(cfg, c); done = d || {}; if (cfg.ok && !cfg.seen && !cfg.fastOK && WCSVid.fast()) { cfg.ok = false; cfg.redo = true; cfg.pace = 0; }   // méthode plus rapide, à valider une fois
     ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).catch(() => { });
 })();
