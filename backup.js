@@ -26,6 +26,18 @@
     const [c, last] = await Promise.all([WCSStore.counts(), WCSStore.getMeta('lastBackup')]).catch(() => [{ passes: 0 }, 0]);
     $('#b-bk').classList.toggle('due', c.passes > 0 && (!last || Date.now() - last > 30 * 864e5));
   }
+  /* Vidéos oubliées : sur l'appareil, mais dans aucune passe ni dans la galerie. */
+  let unused = [], sure = false;
+  function drawUnused() {
+    const n = unused.length, b = $('#bk-orph'); b.hidden = !n; $('#bk-orpht').hidden = !n;
+    b.textContent = sure ? `Confirmer : supprimer ${nv(n)}` : `Supprimer ${nv(n)} inutilisée${n > 1 ? 's' : ''}`;
+    $('#bk-orpht').textContent = sure ? 'C’est définitif. Touche encore une fois pour confirmer.' : `${nv(n)} ${n > 1 ? 'occupent' : 'occupe'} de la place sans être dans une passe ni dans l’onglet Vidéos.`;
+  }
+  async function dropUnused() {
+    if (document.body.classList.contains('hasjobs')) return;
+    if (!sure) { sure = true; drawUnused(); setTimeout(() => { sure = false; drawUnused(); }, 8000); return; }
+    sure = false; const b = $('#bk-orph'); b.disabled = true; await WCSStore.dropOrphans(unused); b.disabled = false; await refresh();
+  }
   async function refresh() {
     $('#bk-install').hidden = standalone();
     if (!navigator.maxTouchPoints) { $('#bk-install b').textContent = 'Installe l’appli sur ton Mac'; $('#bk-install span').textContent = 'Dans Safari : menu Fichier, puis « Ajouter au Dock ». Dans Chrome : l’icône d’installation, à droite de la barre d’adresse. Ouvre ensuite l’appli depuis son icône et connecte-toi là : dans un simple onglet, le navigateur peut effacer la copie locale.'; }
@@ -36,13 +48,15 @@
       $('#bk-retryt').textContent = share ? `L’enregistrement de « ${t.name} » (${size(t.size)}) n’a pas été confirmé. Regarde s’il est dans Fichiers.` : 'L’iPhone a sans doute manqué de mémoire pendant la préparation. Tes passes et tes vidéos ne sont pas touchées.';
       $('#bk-ok').hidden = !share; $('#bk-resplit').textContent = share ? 'Non : continuer en fichiers plus petits' : 'Continuer en fichiers plus petits'; $('#bk-ok').textContent = 'Oui, je l’ai';
     }
-    const [c, s, last] = await Promise.all([WCSStore.counts(), WCSStore.storageInfo(), WCSStore.getMeta('lastBackup')]);
+    const [c, s, last, w, orph] = await Promise.all([WCSStore.counts(), WCSStore.storageInfo(), WCSStore.getMeta('lastBackup'), WCSStore.weight(), WCSStore.orphans()]);
     const row = (k, v) => `<div class="row"><dt>${k}</dt><dd>${v}</dd></div>`;
     $('#bk-info').innerHTML =
       row('Passes', String(c.passes)) +
       row('Vidéos', c.have === c.videos ? String(c.videos) : `${c.have} sur ${c.videos} <span class="mute">(${c.videos - c.have} absente${c.videos - c.have > 1 ? 's' : ''} de cet appareil)</span>`) +
+      row('Poids des vidéos', size(w)) +
       row('Place utilisée', size(s.usage)) +
       row('Conservation', s.persisted ? 'Protégée : l’appareil ne l’effacera pas de lui-même' : standalone() ? 'Standard : l’appareil pourrait effacer les données s’il manque de place' : 'Dans le navigateur, les données peuvent être effacées : installe l’appli');
+    unused = orph; drawUnused();
     $('#bk-last').textContent = last ? `Dernière sauvegarde : ${when(last)}.` : 'Aucune sauvegarde pour l’instant.';
     if (WCSStore.touch() && !busy && !cur) {
       const f = await saved(), p = await WCSStore.backupPlan(f.ids), n = f.num - f.from, old = n > 0;
@@ -165,6 +179,7 @@
   window.WCSBackup = { get busy() { return busy || !!cur; } };
   $('#b-bk').addEventListener('click', open);
   $('#bk-back').addEventListener('click', close);
+  $('#bk-orph').addEventListener('click', () => dropUnused().catch(() => refresh()));
   $('#bk-make').addEventListener('click', make);
   $('#bk-parts').addEventListener('click', e => { const b = e.target.closest('[data-save]'); if (b) save(b); });
   $('#bk-split').addEventListener('click', async () => { if (!cur) return; halt = false; await smaller(cur.blob.size); cur = null; next(); });
@@ -174,5 +189,5 @@
   $('#bk-reset').addEventListener('click', async () => { if (busy) return; const f = await saved(); cur = null; $('#bk-parts').innerHTML = ''; await WCSStore.setMeta('bkFait', { ids: {}, num: f.num, from: f.num }); msg($('#bk-msg'), 'Toutes les vidéos seront de nouveau sauvegardées. Tu pourras supprimer les anciens fichiers une fois la nouvelle sauvegarde complète.'); $('#bk-make').disabled = false; refresh(); });
   $('#bk-file').addEventListener('change', e => imp(e.target.files));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bk').hidden) close(); });
-  WCSStore.ready.then(() => { due(); if (tryGet()) open(); });
+  WCSStore.ready.then(() => { setTimeout(() => WCSStore.tidy().catch(() => { }), 6000); due(); if (tryGet()) open(); });
 })();

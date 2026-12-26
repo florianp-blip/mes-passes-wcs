@@ -366,7 +366,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
         <label class="keep"><input type="checkbox" id="sy-send"><span>Envoyer les vidéos de cet appareil en ligne<br><span class="mute small">Désactivé, seules les passes se synchronisent. Active-le une fois tes vidéos allégées.</span></span></label><p id="sy-vid" class="upmsg" hidden role="status"></p><p id="sy-delh" class="hint" hidden></p><button class="btn danger wide" id="sy-del" hidden style="margin-bottom:10px"></button>
         <button class="btn ghost wide" id="sy-now">Synchroniser maintenant</button><button class="linkbtn" id="sy-out">Se déconnecter</button></div>
     </section>
-    <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>
+    <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl><p id="bk-orpht" class="hint" hidden></p><button class="btn danger wide" id="bk-orph" hidden></button></section>
     <section class="st" id="al" hidden><h3>Alléger les vidéos</h3>
       <p class="hint">Réenregistre les vidéos de l’appli en plus petit : sauvegarde plus courte, synchro plus rapide, place libérée. C’est définitif dans l’appli. Celles de l’app Photos ne sont pas touchées.</p>
       <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="c">480p compact · 4 Mo/min</button><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
@@ -1028,7 +1028,6 @@ const NOSLEEP='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDE
 let wlock=null,wlReq=null,wlNative=null,wv=null,upN=0,hidN=0;
 function upl(b,o){upN++;renderPill();return assets.upload(b,o).finally(()=>{upN--;renderPill()})}
 function busyNow(){return jobs.length>0||upN>0||!!(XP&&XP.run)}
-function untilVisible(){return document.hidden?new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);setTimeout(r,500)}};document.addEventListener('visibilitychange',f)}):Promise.resolve()}
 function wvEl(){if(!wv){wv=document.createElement('video');wv.setAttribute('playsinline','');wv.playsInline=true;wv.preload='auto';wv.setAttribute('aria-hidden','true');wv.className='nosleep';wv.src=NOSLEEP;wv.addEventListener('timeupdate',()=>{if(wv.currentTime>3)wv.currentTime=0.2});wv.addEventListener('play',()=>renderPill());wv.addEventListener('pause',()=>renderPill());document.body.appendChild(wv)}return wv}
 function nativeLock(){if(wlock||wlReq||wlNative===false||document.hidden||!(navigator.wakeLock&&navigator.wakeLock.request))return;
   wlReq=navigator.wakeLock.request('screen').then(l=>{wlReq=null;wlNative=true;if(!busyNow()){l.release().catch(()=>{});return}wlock=l;l.addEventListener('release',()=>{if(wlock===l){wlock=null;renderPill()}});if(wv&&!wv.paused)wv.pause();renderPill()}).catch(()=>{wlReq=null;wlNative=false;keepAwake();renderPill()})}

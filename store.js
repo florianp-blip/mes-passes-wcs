@@ -218,6 +218,20 @@
     if (small[id]) o.size = small[id];
     return o;
   }
+  /* ---------- ménage ---------- */
+  async function delMeta(keys) { if (!keys.length) return; const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('meta', 'readwrite'), s = t.objectStore('meta'); keys.forEach(k => s.delete(k)); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+  // Restes d'anciennes versions, et vignettes de vidéos qui ne sont plus nulle part. Sans risque : tout se recrée au besoin.
+  async function tidy() {
+    await ready; const ks = (await all('meta')).map(r => r.k), old = ks.filter(k => ['classement', 'bkLotNon', 'copies'].includes(k) || k.startsWith('parts:'));
+    if (ks.includes('avant-synchro') && ks.includes('synchro') && !dirtyDocs().length) old.push('avant-synchro');   // copie de sécurité d'avant la première synchro
+    await delMeta(old);
+    const used = new Set(videoIds()), c = await cacheP(); if (!used.size) return;
+    for (const r of await c.keys()) { const m = new URL(r.url).pathname.match(/^\/_thumb\/([^@]+)@/); if (m && !used.has(m[1])) await c.delete(r); }
+  }
+  // Vidéos présentes sur l'appareil mais dans aucune passe ni dans la galerie : supprimées seulement à la demande.
+  async function orphans() { await ready; const used = new Set(videoIds()); return used.size ? [...await localVideos()].filter(id => !used.has(id)) : []; }
+  async function dropOrphans(list) { const now = new Set(await orphans()); let n = 0; for (const id of list) if (now.has(id)) { await assets.delete(id); n++; } return n; }
+  async function weight() { const l = await localVideos(); return videoIds().filter(id => l.has(id)).reduce((n, id) => n + videoInfo(id).size, 0); }
   const GUESS = 25 * 1048576;                        // taille supposée quand elle n'est pas notée
   async function backupPlan(done) {
     await ready; const have = await localVideos(), sz = knownSizes(), lm = await lightMap(), ids = videoIds(), here = ids.filter(id => have.has(id));
@@ -289,5 +303,5 @@
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const l = await localVideos(); have = ids.filter(id => l.has(id)).length; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
   window.WCSStore = { ready, backupPlan, backupPart, backupDate, videoInfo, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, touch,
-    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight, replaceVideo };
+    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight, replaceVideo, tidy, orphans, dropOrphans, weight };
 })();

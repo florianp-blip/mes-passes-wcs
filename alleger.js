@@ -57,7 +57,7 @@
   const say = (t, bad) => { const m = $('#al-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('bad', !!bad); };
   function draw() {
     const l = todo(), n = l.length, s = sums(l), kept = Object.values(done).filter(x => x.size), won = kept.reduce((a, x) => a + x.was - x.size, 0);
-    $('#al').hidden = !have.size && !run && !trial;
+    $('#al').hidden = !n && !run && !trial && $('#al-msg').hidden;   // rien à alléger : la section disparaît
     document.querySelectorAll('#al-q button').forEach(b => { const on = b.dataset.q === String(cfg.q); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = run || !!trial; });
     $('#al-q').hidden = !n && !trial;
     const here = ST.videoIds().filter(id => have.has(id)), all = here.reduce((a, id) => a + ST.videoInfo(id).size, 0);
@@ -121,9 +121,9 @@
   });
   $('#al-no').addEventListener('click', () => { endTrial(); say('Rien n’a été remplacé. Choisis une meilleure qualité si tu veux refaire un essai.'); draw(); });
   $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: b.dataset.q, v: 2, ok: false, vague: false, tries: cfg.tries, pace: cfg.pace, fastOK: cfg.fastOK }; save(); say(''); draw(); });
-  $('#b-bk').addEventListener('click', refresh);
+  $('#b-bk').addEventListener('click', () => { if (!run && !trial) say(''); refresh(); });
   document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', () => setTimeout(refresh, 300)));
   window.WCSAlleger = { get busy() { return run || !!trial; }, needs: need };
   Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = c.v === 2 ? Object.assign(cfg, c) : { ...cfg, tries: c.tries, pace: c.pace, redo: true }; done = d || {}; if (cfg.ok && !cfg.seen && !cfg.fastOK && WCSVid.fast()) { cfg.ok = false; cfg.redo = true; cfg.pace = 0; }   // méthode plus rapide, à valider une fois
-    ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).catch(() => { });
+    ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).then(() => { if (!todo().length && !run) { jr = []; try { localStorage.removeItem(JK); } catch (e) { } } }).catch(() => { });
 })();
