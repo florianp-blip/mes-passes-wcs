@@ -125,6 +125,8 @@
   /* ---------- vidéos ---------- */
   const vkey = id => '/_blob/' + id;
   const cacheP = () => caches.open(VCN);
+  // Présence d'une vidéo : par les clés. match() chargerait la vidéo entière en mémoire (Safari).
+  const hasVid = async (c, id) => (await c.keys(vkey(id))).length > 0;
   const assets = {
     async upload(blob, opts) {
       const type = (opts && opts.type) || blob.type || 'video/mp4', id = hex(16);
@@ -146,7 +148,7 @@
   async function getVideo(id) { const r = await (await cacheP()).match(vkey(id)); if (!r) return null; const b = await r.blob(); return b.size ? { blob: b, type: r.headers.get('Content-Type') || b.type || 'video/mp4' } : null; }
   async function putLight(id, blob, type) {           // n'écrase jamais une vidéo déjà présente
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return false;
-    const c = await cacheP(); if (await c.match(vkey(id))) return false;
+    const c = await cacheP(); if (await hasVid(c, id)) return false;
     await setLight(id, true);
     try { await c.put(vkey(id), new Response(blob, { headers: { 'Content-Type': type } })); return true; }
     catch (e) { await setLight(id, false); throw err(e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', 'Vidéo non enregistrée'); }
@@ -235,7 +237,7 @@
     for (const [id, v] of vids) {
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) continue;
       const e = byName.get(v.file); if (!e) continue;
-      const old = await c.match(vkey(id)), better = old && (await lightMap())[id] && e.size > (await old.blob()).size;   // l'original remplace sa copie allégée
+      const old = await hasVid(c, id), better = old && (await lightMap())[id] && e.size > (await (await c.match(vkey(id))).blob()).size;   // l'original remplace sa copie allégée
       if (!old || better) {
         try { await c.put(vkey(id), new Response(e.blob, { headers: { 'Content-Type': v.type || 'video/mp4' } })); if (better) await setLight(id, false); }
         catch (x) { throw err(x && x.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', x && x.name === 'QuotaExceededError' ? 'Plus assez de place sur l’iPhone pour importer toutes les vidéos.' : 'Impossible d’enregistrer les vidéos sur cet appareil.'); }
@@ -266,7 +268,7 @@
     return o;
   }
   async function askPersist() { try { return await navigator.storage.persist(); } catch (e) { return false; } }
-  async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const c = await cacheP(); for (const id of ids) if (await c.match(vkey(id))) have++; } catch (e) { } return { passes: p, videos: ids.length, have }; }
+  async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const l = await localVideos(); have = ids.filter(id => l.has(id)).length; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
   window.WCSStore = { ready, exportBackup, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, canShareAll, shareAll, touch,
     videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight };

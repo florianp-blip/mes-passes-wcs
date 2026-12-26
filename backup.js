@@ -69,7 +69,7 @@
       if (!WCSStore.touch()) await saveAuto(dir, day, sum);
       else {
         const no = await WCSStore.getMeta('bkLotNon');  // taille totale déjà refusée par cet appareil
-        lot = many && !(no && total() >= no) && WCSStore.canShareAll(made);
+        lot = many && total() < 150 * 1048576 && !(no && total() >= no) && WCSStore.canShareAll(made);
         drawParts();
         msg($('#bk-msg'), `Sauvegarde prête : ${sum} ${many && !lot ? 'Enregistre les fichiers l’un après l’autre : le bouton passe tout seul au suivant.' : `Touche le bouton, puis « Enregistrer dans Fichiers »${many ? ' : tous les fichiers iront dans le même dossier' : ''}.`}`);
         $('#bk-split').hidden = lot || !(biggest() > BIG);
