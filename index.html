@@ -214,7 +214,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
 .maj{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:15;width:calc(100% - 24px);max-width:756px;margin:12px auto 0;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px -14px rgba(0,0,0,.45);font-size:15px;font-weight:600}.maj span{flex:1}.maj .btn{flex:none;min-height:44px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:40;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 10px 8px 16px;display:flex;gap:12px;align-items:center;width:max-content;max-width:calc(100vw - 32px);font-size:15px;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
 .toast button{flex:none;background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;min-height:40px;cursor:pointer}
-.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#sy .linkbtn,#sy .hint+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}@media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
+.topbtns{display:flex;gap:8px}#b-bk{position:relative}#b-bk.due::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--band)}.bkcard{display:grid;gap:6px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));border:1px solid var(--line);margin:0 0 22px}.bkcard span{color:var(--mute);font-size:15px}#bk .pbar{margin:12px 0 4px}#bk .btn+.btn,#sy .linkbtn,#al .hint+.btn,#bk .upmsg+.btn{margin-top:10px}#bk .zparts .btn.done{background:var(--soft);color:var(--lv1)}#bk .st h3{margin-bottom:4px}@media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:up .2s ease-out}@keyframes up{from{opacity:.4;transform:translateY(14px)}to{opacity:1;transform:none}}}
 </style>
 
 <header class="top">
@@ -258,7 +258,7 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
     <label class="btn" id="g-add" style="margin-top:8px"><input type="file" id="g-file" class="vh-in" accept="video/*" multiple>Importer des vidéos</label>
     <p id="g-up" class="upmsg" hidden></p>
     <div id="g-imp" class="impcard" hidden role="status" aria-live="polite"><div class="imphead"><b id="gi-t"></b><button id="gi-x" class="jx" aria-label="Fermer" hidden>×</button></div><div class="pbar" id="gi-bar"><i id="gi-p"></i></div><p id="gi-s" class="upmsg"></p><ul id="gi-list" class="implist"></ul></div>
-    <div class="offcard" id="g-sync" hidden><div><b id="g-synct"></b><span id="g-syncs"></span></div><button class="btn sm" id="g-syncgo">Préparer</button></div>
+    <div class="offcard" id="g-sync" hidden><div><b id="g-synct"></b><span id="g-syncs"></span></div><button class="btn sm" id="g-syncgo">Alléger</button></div>
     <div class="offcard" id="g-off" hidden><div><b id="g-offt"></b><span id="g-offs"></span></div></div>
     <div class="gtool"><div class="seg gshow" id="g-show" role="group" aria-label="Vidéos à afficher"><button type="button" data-gshow="all">Toutes</button><button type="button" data-gshow="none">Sans passe</button><button type="button" data-gshow="some">Avec passe</button></div><button type="button" class="chip sm" id="g-todo" aria-pressed="false">À traiter</button><select id="g-vsort" aria-label="Classer les vidéos"><option value="place">Par lieu</option><option value="recent">Plus récentes</option></select></div>
     <h3 class="gh" id="g-h1">À classer</h3><div id="g-inbox" class="ggrid"></div>
@@ -363,12 +363,19 @@ body.selmode{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
         <form id="sy-form"><label class="fld"><span>Adresse e-mail</span><input id="sy-mail" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="fld"><span>Mot de passe</span><input id="sy-pw" type="password" autocomplete="current-password"></label><button class="btn wide" id="sy-go">Se connecter</button></form></div>
       <p id="sy-msg" class="upmsg" hidden role="status"></p>
       <div id="sy-on" hidden><dl class="info" style="margin:6px 0 14px"><div class="row"><dt>Compte</dt><dd id="sy-acc"></dd></div><div class="row"><dt>Passes</dt><dd id="sy-doc"></dd></div><div class="row"><dt>Vidéos en ligne</dt><dd id="sy-net"></dd></div><div class="row"><dt>Vidéos sur cet appareil</dt><dd id="sy-loc"></dd></div></dl>
-        <p id="sy-vid" class="upmsg" hidden role="status"></p><p id="sy-preph" class="hint" hidden></p><button class="btn wide" id="sy-prep" hidden></button>
+        <p id="sy-vid" class="upmsg" hidden role="status"></p>
         <button class="btn ghost wide" id="sy-now">Synchroniser maintenant</button><button class="linkbtn" id="sy-out">Se déconnecter</button></div>
     </section>
     <section class="st"><h3>Sur cet appareil</h3><dl class="info" id="bk-info" style="margin-top:6px"></dl></section>
+    <section class="st" id="al" hidden><h3>Alléger les vidéos</h3>
+      <p class="hint">Réenregistre les vidéos de l’appli en plus petit : sauvegarde plus courte, synchro plus rapide, place libérée. C’est définitif dans l’appli. Celles de l’app Photos ne sont pas touchées.</p>
+      <div class="seg" id="al-q" role="group" aria-label="Qualité" style="margin:12px 0"><button type="button" data-q="480">480p · 6 Mo/min</button><button type="button" data-q="540">540p · 9 Mo/min</button><button type="button" data-q="720">720p · 15 Mo/min</button></div>
+      <p class="hint" id="al-info"></p>
+      <button class="btn wide" id="al-go" hidden></button><p id="al-msg" class="upmsg" hidden role="status"></p>
+      <div id="al-trial" hidden><p class="hint" id="al-res"></p><video id="al-v" controls playsinline style="display:block;width:100%;max-height:60vh;background:#000;border-radius:14px;margin:10px 0"></video><button class="btn wide" id="al-yes">Ça me va : tout alléger comme ça</button><button class="btn ghost wide" id="al-no" style="margin-top:10px">Non, garder l’originale</button></div>
+    </section>
     <section class="st"><h3>Sauvegarder</h3>
-      <p class="hint">Même avec la synchro, garde une sauvegarde : une suppression se répercute sur tous tes appareils, et les vidéos en ligne ne sont que des copies allégées. Crée-la de temps en temps sur l’iPhone, qui a les originaux, et range-la dans iCloud Drive. Elle te permet de tout récupérer, y compris sur un autre appareil.</p>
+      <p class="hint">Même avec la synchro, garde une sauvegarde : une suppression se répercute sur tous tes appareils. Crée-la de temps en temps sur l’iPhone et range-la dans iCloud Drive. Elle te permet de tout récupérer, y compris sur un autre appareil.</p>
       <p id="bk-last" class="hint"></p>
       <p id="bk-todo" class="hint" hidden></p>
       <button class="btn wide" id="bk-make">Créer une sauvegarde</button>
@@ -768,7 +775,7 @@ function shrink(file,onProg,ctl,q){
       if(done)return;v.pause();
       dur=isFinite(v.duration)&&v.duration>0?v.duration:60;
       if(v.currentTime>0){await new Promise(r=>{const t=setTimeout(r,2500);v.onseeked=()=>{clearTimeout(t);v.onseeked=null;r()};v.currentTime=0})}
-      const a=96000,vb=Math.max(vmin,Math.min(vmax,cap*7.6/dur-a)),long=vb<(q?1100000:1600000)?854:1280;
+      const a=q?q.a:96000,vb=Math.max(vmin,Math.min(vmax,cap*7.6/dur-a)),long=q?q.long:vb<1600000?854:1280;
       const W=v.videoWidth||1280,H=v.videoHeight||720,k=Math.min(1,long/Math.max(W,H));
       const cv=document.createElement('canvas');cv.width=Math.max(2,Math.round(W*k/2)*2);cv.height=Math.max(2,Math.round(H*k/2)*2);
       const g=cv.getContext('2d');g.drawImage(v,0,0,cv.width,cv.height);
@@ -897,7 +904,7 @@ function renderPill(){
   document.body.classList.toggle('hasjobs',show);$('#jobs').hidden=!show;if(!show)return;
   if(j){
     const n=jobs.length,blocked=j.status==='blocked';
-    $('#job-t').textContent=j.sync?`Copie pour la synchro${j.sync.name?` : « ${j.sync.name} »`:''}`:j.passId?`Vidéo pour « ${jobPassName(j)} »`:'Vidéo pour la galerie';
+    $('#job-t').textContent=j.sync?`Allègement${j.sync.name?` de « ${j.sync.name} »`:''}`:j.passId?`Vidéo pour « ${jobPassName(j)} »`:'Vidéo pour la galerie';
     $('#job-s').textContent=(blocked?'En pause : touche Lancer pour reprendre':cap(jobLabel(j)))+(n>1?` · ${n-1} autre${n>2?'s':''} en file`:'');
     $('#job-p').style.width=(j.status==='running'&&j.d?Math.round(j.t/j.d*100):j.status==='upload'?100:0)+'%';
     $('#job-go').hidden=!blocked;$('#jobv').hidden=j.status!=='running';$('#job-x').hidden=false;$('#job-x').setAttribute('aria-label','Annuler cette compression');
@@ -912,9 +919,21 @@ function renderPill(){
 }
 function jobsChanged(){renderPill();if(view==='videos')renderGal();if(form&&!$('#edit').hidden)renderFormVids();if(cur&&!$('#detail').hidden)renderDetail()}
 function addJob(file,passId,info){jobs.push({id:Math.random().toString(36).slice(2,10),file,passId,info:info||null,status:'queued',t:0,d:0,ctl:null});jobsChanged();runJobs()}
-/* Ce que la synchro (sync.js) emprunte à l'appli : durée d'une vidéo, copie allégée, affichage d'une vidéo reçue. */
+/* Compare une vidéo et sa copie à trois instants (images réduites en gris) : 'oui', 'non', ou '?' si l'appareil n'y arrive pas. */
+async function sameVid2(A,B,dur){
+  const shot=async(blob,ts)=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
+    const ev=(n,ms)=>new Promise((r,j)=>{const t=setTimeout(()=>j(new Error(n)),ms);v.addEventListener(n,()=>{clearTimeout(t);r()},{once:true});v.addEventListener('error',()=>{clearTimeout(t);j(new Error('error'))},{once:true})});
+    try{const p=ev('loadeddata',12000);v.src=u;v.load();await p;const cv=document.createElement('canvas');cv.width=cv.height=24;const g=cv.getContext('2d',{willReadFrequently:true}),out=[];
+      for(const t of ts){const s=ev('seeked',8000);v.currentTime=t;await s;await sleep(80);if(Math.abs(v.currentTime-t)>0.6)throw new Error('seek');g.drawImage(v,0,0,24,24);const d=g.getImageData(0,0,24,24).data,a=[];for(let i=0;i<d.length;i+=4)a.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);out.push(a)}return out}
+    finally{v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u)}};
+  const ts=[.2,.5,.8].map(k=>Math.round(dur*k*100)/100);let a,b;
+  try{a=await shot(A,ts);b=await shot(B,ts)}catch(e){return '?'}
+  return a.every((x,i)=>{const m=x.reduce((n,p)=>n+p,0)/x.length,d=x.reduce((n,p,j)=>n+Math.abs(p-b[i][j]),0)/x.length;return d<Math.max(8,m*.35)})?'oui':'non';
+}
+/* Ce que sync.js et alleger.js empruntent à l'appli : durée d'une vidéo, version allégée, comparaison, affichage. */
 function vidName(id){const g=inbox.find(x=>x.id===id);if(g)return galLabel(g);const p=passes.find(q=>(q.videos||[]).some(v=>v.id===id));return p?p.name:''}
-window.WCSVid={can:()=>canShrink()&&!!pickMT(),
+window.WCSVid={can:()=>canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
+  renew(id){const u=vURL.get(id);if(u&&!inUseURL(u)){vURL.delete(id);URL.revokeObjectURL(u)}},
   prime(){initSh();primeAwake();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
   probe:blob=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let t=0;const fin=d=>{clearTimeout(t);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(d)};t=setTimeout(()=>fin(0),8000);v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=u}),
   light:(blob,id,q)=>new Promise((ok,ko)=>{jobs.push({id:Math.random().toString(36).slice(2,10),file:blob,passId:'__sync',info:null,status:'queued',t:0,d:0,ctl:null,sync:{ok,ko,q,name:vidName(id)}});jobsChanged();runJobs(true)}),
@@ -1673,6 +1692,7 @@ show(location.hash.slice(1));
 }
 </script>
 <script src="sync.js"></script>
+<script src="alleger.js"></script>
 <script src="maj.js"></script>
 <script src="backup.js"></script>
 </body></html>

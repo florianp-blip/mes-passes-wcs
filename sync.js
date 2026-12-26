@@ -1,12 +1,12 @@
 /* Mes passes WCS — synchronisation entre appareils (Supabase).
    Fiches : chaque appareil garde tout sur place et échange ses modifications ; la plus récente gagne.
-   Vidéos : l'original reste sur l'appareil qui l'a importé, une copie allégée est mise en ligne pour les autres.
+   Vidéos : les vidéos légères sont mises en ligne telles quelles ; les autres attendent d'être allégées (alleger.js).
    La clé ci-dessous est publique par nature : l'accès est protégé par le compte et les règles de la base. */
 (function () {
   'use strict';
   const API = 'https://knnfxffuxjeshymwzqxz.supabase.co', KEY = 'sb_publishable_E-WRkmbq3BnREzjUwvVn_w_8NUxvmxx';
   const FILE_MAX = 48e6, TOTAL_MAX = 950e6;             // offre gratuite : 50 Mo par fichier, 1 Go en tout
-  const LIGHT = { cap: 46e6, max: 1900000, min: 600000 }, DIRECT_BPS = 3200000;
+  const DIRECT_BPS = 3200000;
   const $ = s => document.querySelector(s), ST = window.WCSStore;
   const wait = ms => new Promise(r => setTimeout(r, ms)), pl = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
   const mo = b => b >= 1e9 ? (b / 1e9).toFixed(2).replace('.', ',') + ' Go' : Math.round(b / 1e6) + ' Mo';
@@ -14,7 +14,7 @@
 
   let acc = null, st = null;                            // compte {at,rt,exp,uid,email} ; état {uid,cursor}
   let last = 0, errMsg = '', running = null, again = false;
-  let remote = null, remoteAt = 0, plan = {}, vbusy = false, vAgain = false, prepping = false, vMsg = '', have = new Set(), full = false;
+  let remote = null, remoteAt = 0, plan = {}, vbusy = false, vAgain = false, vMsg = '', have = new Set(), full = false;
   const wanted = [], skip = new Set();
 
   /* ---------- compte ---------- */
@@ -140,7 +140,7 @@
     plan[id] = { p: ok ? 'direct' : 'prep', d: Math.round(d) || 0 }; savePlan(); return plan[id].p;
   }
   const todo = p => refs().filter(id => remote && !remote.has(id) && have.has(id) && !skip.has(id) && plan[id] && plan[id].p === p);
-  const saving = () => !!(window.WCSBackup && WCSBackup.busy);   // une sauvegarde occupe déjà la mémoire
+  const saving = () => !!(window.WCSBackup && WCSBackup.busy || window.WCSAlleger && WCSAlleger.busy);   // une sauvegarde ou un allègement occupe déjà la mémoire
   async function videos() {
     if (!acc || acc.dead || document.hidden || saving()) return;
     if (vbusy) { vAgain = true; return; }
@@ -166,43 +166,18 @@
     } catch (e) { vMsg = e && e.code === 'quota_exceeded' ? 'Plus assez de place sur cet appareil pour toutes les vidéos.' : e && e.code === 'net' ? '' : said(e); if (e && !['net', 'server', 'paused', 'expired'].includes(e.code)) console.error('vidéos', e); }
     finally { vbusy = false; draw(); if (vAgain) { vAgain = false; videos(); } }
   }
-  async function prep() {                               // toujours lancé par un toucher : iOS l'exige, et la compression coupe la musique
-    if (prepping || !window.WCSVid) return;
-    if (saving()) { vMsg = 'Termine d’abord la sauvegarde en cours.'; draw(); return; }
-    if (!WCSVid.can()) { vMsg = 'Cet appareil ne sait pas alléger les vidéos.'; draw(); return; }
-    WCSVid.prime(); prepping = true; full = false; let k = 0; const n = todo('prep').length;
-    try {
-      for (; ;) {
-        const id = todo('prep')[0]; if (!id || full) break;
-        vMsg = `Préparation des vidéos : ${++k} sur ${Math.max(n, k)}. Garde l’appli ouverte.`; draw();
-        const v = await ST.getVideo(id); if (!v) { skip.add(id); continue; }
-        let r; try { r = await WCSVid.light(v.blob, id, LIGHT); }
-        catch (e) { if (e && e.code === 'cancel') break; skip.add(id); console.error('copie', id, e); continue; }
-        const small = r.blob.size < v.blob.size || v.blob.size > FILE_MAX;
-        if (r.capped) { plan[id] = { p: 'gros' }; savePlan(); continue; }
-        if (!await up(id, small ? r.blob : v.blob, small ? r.type : v.type) && !full) continue;
-      }
-      vMsg = '';
-    } catch (e) { vMsg = said(e); }
-    finally { prepping = false; draw(); }
-  }
-
   /* ---------- écran ---------- */
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
   const set = (s, t) => { const e = $(s); if (e && e.textContent !== t) e.textContent = t; }, show = (s, on) => { const e = $(s); if (e && e.hidden === !!on) e.hidden = !on; };
   function draw() {
     const on = !!acc && !acc.dead; show('#sy-off', !on); show('#sy-on', on);
-    if (!on) { show('#g-sync', false); if (acc && acc.dead) { say(said({ code: 'expired' }), true); if (!$('#sy-mail').value) $('#sy-mail').value = acc.email || ''; } return; }
+    if (!on) { if (acc && acc.dead) { say(said({ code: 'expired' }), true); if (!$('#sy-mail').value) $('#sy-mail').value = acc.email || ''; } return; }
     const nd = ST.dirtyDocs().length, r = refs(), nr = remote ? r.filter(id => remote.has(id)).length : 0, nh = r.filter(id => have.has(id)).length, p = todo('prep'), big = r.filter(id => plan[id] && plan[id].p === 'gros' && !(remote && remote.has(id))).length;
     set('#sy-acc', acc.email || 'connecté');
     set('#sy-doc', running ? 'Synchronisation…' : errMsg ? errMsg : nd ? pl(nd, 'modification') + ' à envoyer' : last ? `À jour, ${ago(last)}` : 'En attente');
     set('#sy-net', remote ? `${nr} sur ${r.length} (${mo(total())} sur 1 Go)` : '…'); set('#sy-loc', `${nh} sur ${r.length}`);
-    const secs = p.reduce((a, id) => a + (plan[id].d || 30), 0), need = p.length > 0 && !prepping, min = Math.max(1, Math.round(secs * 1.15 / 60));
-    show('#sy-prep', need); show('#sy-preph', need); set('#sy-prep', `Préparer ${pl(p.length, 'vidéo')}`);
-    set('#sy-preph', `${pl(p.length, 'vidéo attend', 'vidéos attendent')} une copie allégée pour ton autre appareil, environ ${min} min en tout. Garde l’appli ouverte pendant ce temps. Tu peux arrêter et reprendre quand tu veux.`);
-    const m = [vMsg, full ? 'L’espace gratuit d’1 Go est plein : les vidéos restantes ne seront pas copiées.' : '', big ? `${pl(big, 'vidéo est trop longue', 'vidéos sont trop longues')} pour être copiée${big > 1 ? 's' : ''} en ligne.` : '', skip.size ? `${pl(skip.size, 'vidéo n’a pas pu être allégée', 'vidéos n’ont pas pu être allégées')} : nouvel essai à la prochaine ouverture.` : ''].filter(Boolean).join(' ');
+    const m = [vMsg, p.length ? `${pl(p.length, 'vidéo est trop lourde', 'vidéos sont trop lourdes')} pour l’envoi : allège-${p.length > 1 ? 'les' : 'la'} plus bas, l’envoi suivra tout seul.` : '', full ? 'L’espace gratuit d’1 Go est plein : les vidéos restantes ne seront pas copiées.' : '', big ? `${pl(big, 'vidéo est trop longue', 'vidéos sont trop longues')} pour être copiée${big > 1 ? 's' : ''} en ligne.` : '', ''].filter(Boolean).join(' ');
     set('#sy-vid', m); show('#sy-vid', !!m);
-    show('#g-sync', need); set('#g-synct', `${pl(p.length, 'vidéo')} à préparer pour ton autre appareil`); set('#g-syncs', `Environ ${min} min, appli ouverte.`);
   }
   function say(t, bad) { const m = $('#sy-msg'); m.hidden = !t; m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
   $('#sy-form').addEventListener('submit', async e => {
@@ -214,13 +189,18 @@
     b.disabled = false; draw();
   });
   $('#sy-now').addEventListener('click', () => { skip.clear(); remoteAt = 0; sync(); });
-  $('#sy-prep').addEventListener('click', prep); $('#g-syncgo').addEventListener('click', prep);
   $('#sy-out').addEventListener('click', async () => {
     const a = acc; acc = null; await ST.setMeta('compte', null); draw(); say('Déconnecté. Tes passes restent sur cet appareil.');
     if (a) fetch(API + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + a.at } }).catch(() => { });
   });
 
-  window.WCSSync = { get on() { return !!acc && !acc.dead; }, sync, want(id) { if (!acc || acc.dead || have.has(id)) return; if (!wanted.includes(id)) wanted.unshift(id); videos(); } };
+  // Une vidéo vient d'être allégée : on remplace sa version en ligne.
+  async function changed(id) {
+    delete plan[id]; savePlan(); if (!acc || acc.dead) return;
+    try { if (remote && remote.has(id)) { await api('/storage/v1/object/videos', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: [`${acc.uid}/${id}`] }) }); remote.delete(id); full = false; } } catch (e) { }
+    soon(1500);
+  }
+  window.WCSSync = { changed, get on() { return !!acc && !acc.dead; }, sync, want(id) { if (!acc || acc.dead || have.has(id)) return; if (!wanted.includes(id)) wanted.unshift(id); videos(); } };
   ST.onWrite(() => { if (acc) { draw(); soon(1200); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(300); });
   addEventListener('online', () => soon(300));

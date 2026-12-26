@@ -57,9 +57,8 @@
 
   const tick = () => new Promise(r => setTimeout(r, 60));
   function lockUI(on) { busy = on; $('#bk-make').disabled = on; if (on) { $('#bk-parts').innerHTML = ''; $('#bk-split').hidden = true; $('#bk-retry').hidden = true; } else bar($('#bk-prog'), null); }
-  const notes = p => (p.missing ? ` ${nv(p.missing, p.missing > 1 ? ' absentes' : ' absente')} de cet appareil n’y ${p.missing > 1 ? 'sont' : 'est'} pas.` : '')
-    + (p.light ? ` ${nv(p.light, p.light > 1 ? ' sont des copies allégées' : ' est une copie allégée')} : ${p.light > 1 ? 'leurs originaux sont' : 'son original est'} sur un autre appareil.` : '');
-  const make = () => busy ? null : WCSStore.touch() ? next() : onComputer();
+  const notes = p => (p.missing ? ` ${nv(p.missing, p.missing > 1 ? ' absentes' : ' absente')} de cet appareil n’y ${p.missing > 1 ? 'sont' : 'est'} pas.` : '');
+  const make = () => busy ? null : window.WCSAlleger && WCSAlleger.busy ? msg($('#bk-msg'), 'Termine d’abord l’allègement des vidéos.', true) : WCSStore.touch() ? next() : onComputer();
 
   /* ---------- téléphone : un fichier, un toucher, puis le suivant se prépare tout seul ---------- */
   async function next() {

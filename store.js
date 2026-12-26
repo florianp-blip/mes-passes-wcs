@@ -153,6 +153,15 @@
     try { await c.put(vkey(id), new Response(blob, { headers: { 'Content-Type': type } })); return true; }
     catch (e) { await setLight(id, false); throw err(e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'store_failed', 'Vidéo non enregistrée'); }
   }
+  /* Remplace une vidéo par sa version allégée. L'ancienne reste en mémoire jusqu'à la relecture de la nouvelle. */
+  const small = {};
+  getMeta('allegees').then(d => { for (const [id, x] of Object.entries(d || {})) if (x && x.size) small[id] = x.size; }).catch(() => { });
+  async function replaceVideo(id, blob, type) {
+    const old = await getVideo(id); if (!old || !blob.size) throw err('store_failed', 'Vidéo introuvable');
+    const c = await cacheP(), put = (b, t) => c.put(vkey(id), new Response(b, { headers: { 'Content-Type': t } }));
+    try { await put(blob, type); const n = await getVideo(id); if (!n || n.blob.size !== blob.size) throw err('store_failed', 'Relecture impossible'); small[id] = blob.size; }
+    catch (e) { const n = await getVideo(id).catch(() => null); if (!n || n.blob.size !== old.blob.size) await put(old.blob, old.type); throw err('store_failed', 'Vidéo non remplacée'); }
+  }
   async function dropLight(id) {
     if (!(await lightMap())[id]) return; const c = await cacheP(); await c.delete(vkey(id));
     for (const r of await c.keys()) if (new URL(r.url).pathname.startsWith('/_thumb/' + id + '@')) await c.delete(r);
@@ -199,12 +208,14 @@
     const m = new Map();
     for (const r of colMap('inbox').values()) if (r.data && r.data.size) m.set(r.id, +r.data.size);
     for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => { if (v && v.id && v.size) m.set(v.id, +v.size); });
+    for (const id of Object.keys(small)) m.set(id, small[id]);
     return m;
   }
   function videoInfo(id) {                           // taille et durée notées dans les fiches
-    const o = { size: 0, dur: 0 }, take = v => { if (v) { o.size = o.size || +v.size || 0; o.dur = o.dur || +v.dur || 0; } };
+    const o = { size: 0, dur: 0, zoom: 1 }, take = v => { if (v) { o.size = o.size || +v.size || 0; o.dur = o.dur || +v.dur || 0; if (v.crop) o.zoom = Math.max(o.zoom, +v.crop.z || 1); } };
     const i = colMap('inbox').get(id); take(i && i.data);
     for (const r of colMap('passes').values()) if (r.data) (r.data.videos || []).forEach(v => { if (v && v.id === id) take(v); });
+    if (small[id]) o.size = small[id];
     return o;
   }
   const GUESS = 25 * 1048576;                        // taille supposée quand elle n'est pas notée
@@ -278,5 +289,5 @@
   async function counts() { await ready; let p = 0; for (const r of colMap('passes').values()) if (r.data) p++; const ids = videoIds(); let have = 0; try { const l = await localVideos(); have = ids.filter(id => l.has(id)).length; } catch (e) { } return { passes: p, videos: ids.length, have }; }
 
   window.WCSStore = { ready, backupPlan, backupPart, backupDate, videoInfo, importBackup, storageInfo, askPersist, counts, getMeta, setMeta, saveFile, touch,
-    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight };
+    videoIds, dirtyDocs, allDocs, markClean, markAllDirty, applyRemote, onWrite: f => writeL.push(f), localVideos, getVideo, putLight, lightIds, dropLight, replaceVideo };
 })();
