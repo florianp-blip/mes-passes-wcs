@@ -1,8 +1,8 @@
 /* Mes passes WCS — service worker : l'appli s'ouvre sans réseau, et les vidéos sont lues depuis le téléphone. */
-const VERSION = 'v59';   // à augmenter à chaque modification : c'est ce qui déclenche la mise à jour sur le téléphone
+const VERSION = 'v60';   // à augmenter à chaque modification : c'est ce qui déclenche la mise à jour sur le téléphone
 const SHELL = 'wcs-shell-' + VERSION;
 const VIDEOS = 'wcs-videos-v1';
-const FILES = ['./', 'index.html', 'store.js', 'zip.js', 'backup.js', 'maj.js', 'sync.js', 'alleger.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'store.js', 'zip.js', 'backup.js', 'maj.js', 'sync.js', 'alleger.js', 'convert.js', 'manifest.webmanifest',
   'fonts/archivo-latin-600-normal.woff2', 'fonts/archivo-latin-700-normal.woff2', 'fonts/archivo-latin-800-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

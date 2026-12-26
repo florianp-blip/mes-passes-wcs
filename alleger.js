@@ -24,7 +24,8 @@
   }
   const todo = () => ST.videoIds().filter(need);
   const secs = i => i.dur || Math.max(10, i.size / Mo);   // sans durée notée : environ 60 Mo par minute
-  function sums(l) { let was = 0, will = 0, s = 0; for (const id of l) { const i = ST.videoInfo(id), t = target(i), d = secs(i); was += i.size || 0; will += Math.min(i.size || Infinity, d * (t.max + t.a) / 8); s += d; } return { was, will, min: Math.max(1, Math.round(s * 1.15 / 60)) }; }
+  const pace = () => cfg.pace || (WCSVid.fast() ? 3 : 0.9);   // secondes de vidéo traitées par seconde, mesuré ensuite
+  function sums(l) { let was = 0, will = 0, s = 0; for (const id of l) { const i = ST.videoInfo(id), t = target(i), d = secs(i); was += i.size || 0; will += Math.min(i.size || Infinity, d * (t.max + t.a) / 8); s += d; } return { was, will, min: Math.max(1, Math.round((s / pace() + 4 * l.length) / 60)) }; }
   async function load() { have = await ST.localVideos(); light = new Set(await ST.lightIds()); }
 
   /* ---------- une vidéo ---------- */
@@ -33,15 +34,16 @@
     const i = ST.videoInfo(id), t = target(i), dur = i.dur || await WCSVid.probe(v.blob);   // vérifié sur le vrai fichier : ne jamais réenregistrer une vidéo déjà légère
     if (v.blob.size <= 2 * Mo || dur > 0 && v.blob.size * 8 / dur <= (t.max + t.a) * 1.5) return { keep: true };
     log(`compression ${size(v.blob.size)} ${Math.round(dur)} s ${v.type}`); step('compression');
-    const r = await WCSVid.light(v.blob, id, { ...t, wait: (c, why) => { log(`pause : ${c} ${why || ''}`); say('En pause. Touche « Reprendre » pour continuer.', true); $('#al-res2').hidden = false; }, go: () => step('compression') });
-    log(`obtenu ${size(r.blob.size)} ${r.type} ${Math.round(r.secs)}/${Math.round(r.dur)} s${r.capped ? ' incomplet' : ''}`);
+    const t0 = Date.now(), r = await WCSVid.light(v.blob, id, { ...t, note: log, wait: (c, why) => { log(`pause : ${c} ${why || ''}`); say('En pause. Touche « Reprendre » pour continuer.', true); $('#al-res2').hidden = false; }, go: () => step('compression') });
+    const x = r.dur / Math.max(0.1, (Date.now() - t0) / 1000); if (r.dur > 3) { cfg.pace = cfg.pace ? cfg.pace * 0.6 + x * 0.4 : x; save(); }
+    log(`obtenu ${size(r.blob.size)} ${r.type} ${Math.round(r.secs)}/${Math.round(r.dur)} s, ${r.fast ? 'rapide' : 'lecture'} ×${x.toFixed(1)}${r.capped ? ' incomplet' : ''}`);
     if (!r.blob.size || r.capped) throw Object.assign(new Error('copie incomplète'), { code: 'rec', why: r.blob.size ? 'incomplet' : 'vide' });
     step('vérification');
     if (r.blob.size > v.blob.size * 0.85) return { keep: true };
     const d = await WCSVid.probe(r.blob); if (d > 0 && Math.abs(d - r.dur) > Math.max(1, r.dur * 0.04)) throw Object.assign(new Error('durée différente'), { code: 'rec', why: `durée ${d.toFixed(1)} au lieu de ${r.dur.toFixed(1)} s` });   // décalerait les A–B
     const same = await WCSVid.same(v.blob, r.blob, r.dur);   // 'oui', 'non', ou '?' si l'appareil ne sait pas comparer
     log('comparaison ' + same);
-    return { blob: r.blob, type: r.type, was: v.blob.size, same };
+    return { blob: r.blob, type: r.type, was: v.blob.size, same, fast: !!r.fast };
   }
   async function keep(id, info) { done[id] = info; await ST.setMeta('allegees', done); }
   async function replace(id, r) {
@@ -58,7 +60,7 @@
     document.querySelectorAll('#al-q button').forEach(b => { const on = +b.dataset.q === cfg.q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.disabled = run || !!trial; });
     $('#al-q').hidden = !n && !trial;
     $('#al-info').textContent = (n ? `${nv(n)} à alléger : ${s.was ? size(s.was) : 'taille inconnue'} aujourd’hui, environ ${size(s.will)} après. Compte ${s.min} min, appli ouverte.` : 'Toutes tes vidéos sont légères.') + (kept.length ? ` Déjà gagné : ${size(Math.max(0, won))} sur ${nv(kept.length)}.` : '');
-    const go = $('#al-go'); go.hidden = !n || run || !!trial; go.textContent = cfg.ok ? `Alléger ${nv(n)}` : 'Essayer sur une vidéo';
+    const go = $('#al-go'); go.hidden = !n || run || !!trial; go.textContent = cfg.ok ? `Alléger ${nv(n)}` : cfg.redo ? 'Essayer la méthode rapide sur une vidéo' : 'Essayer sur une vidéo';
     $('#al-trial').hidden = !trial; $('#al-log').hidden = !jr.length;
     const c = $('#g-sync'), show = n > 0 && cfg.ok && !run && !trial; c.hidden = !show; $('#g-synct').textContent = `${nv(n)} à alléger`; $('#g-syncs').textContent = `Environ ${size(s.will)} au lieu de ${size(s.was)}, ${s.min} min.`;
   }
@@ -83,7 +85,8 @@
         if (!r) continue;
         if (r.keep) { await keep(id, { skip: 'deja' }); continue; }
         if (!all) { trial = r.same === 'non' ? null : { id, r }; if (!trial) err = 'L’essai n’est pas fidèle à la vidéo d’origine : rien n’a été remplacé.'; break; }
-        if (r.same === 'non' || r.same === '?' && !cfg.vague) { odd++; left.add(id); continue; }
+        if (r.same === 'non' || r.same === '?' && (!cfg.vague || r.fast && !cfg.fastOK)) {   // sans comparaison, seulement par une méthode déjà validée à l'œil
+          odd++; left.add(id); continue; }
         step('remplacement'); await replace(id, r); ok++; log('remplacée'); draw(); await wait(700);   // laisse iOS libérer la mémoire et l'encodeur
       } catch (e) {
         ls.set(null); log(`abandon ${e && (e.code || e.name)} ${e && (e.why || e.message) || ''}`); if (e && e.code === 'cancel') { err = 'stop'; break; }
@@ -110,14 +113,15 @@
   });
   $('#al-go').addEventListener('click', () => start(cfg.ok)); $('#g-syncgo').addEventListener('click', () => start(true));
   $('#al-yes').addEventListener('click', async () => {
-    WCSVid.prime(); const t = endTrial(); if (!t) return; cfg.ok = true; cfg.vague = t.r.same === '?'; save();
+    WCSVid.prime(); const t = endTrial(); if (!t) return; cfg.ok = true; cfg.vague = t.r.same === '?'; if (t.r.fast) cfg.fastOK = true; cfg.seen = t.r.fast || !WCSVid.fast(); save();
     try { await replace(t.id, t.r); } catch (e) { say('Impossible d’enregistrer la vidéo allégée. L’originale est intacte.', true); draw(); return; }
     await load(); if (todo().length) start(true); else { say('1 vidéo allégée.'); draw(); }
   });
   $('#al-no').addEventListener('click', () => { endTrial(); say('Rien n’a été remplacé. Choisis une meilleure qualité si tu veux refaire un essai.'); draw(); });
-  $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: +b.dataset.q, ok: false, vague: false, tries: cfg.tries }; save(); say(''); draw(); });
+  $('#al-q').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b || run || trial) return; cfg = { q: +b.dataset.q, ok: false, vague: false, tries: cfg.tries, pace: cfg.pace, fastOK: cfg.fastOK }; save(); say(''); draw(); });
   $('#b-bk').addEventListener('click', refresh);
   document.querySelectorAll('.tabs a').forEach(a => a.addEventListener('click', () => setTimeout(refresh, 300)));
   window.WCSAlleger = { get busy() { return run || !!trial; } };
-  Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = Object.assign(cfg, c); done = d || {}; ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).catch(() => { });
+  Promise.all([ST.ready, ST.getMeta('alleger'), ST.getMeta('allegees')]).then(([, c, d]) => { if (c) cfg = Object.assign(cfg, c); done = d || {}; if (cfg.ok && !cfg.seen && !cfg.fastOK && WCSVid.fast()) { cfg.ok = false; cfg.redo = true; cfg.pace = 0; }   // méthode plus rapide, à valider une fois
+    ST.onWrite(() => { if (!run) draw(); }); return refresh(); }).catch(() => { });
 })();

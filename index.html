@@ -797,6 +797,18 @@ function shrink(file,onProg,ctl,q){
     },e=>fail({code:e&&e.name==='NotAllowedError'?'blocked':'read',why:e&&e.name}));
   });
 }
+/* Conversion directe (convert.js, WebCodecs) : bien plus rapide que de rejouer la vidéo. Chargée à la première utilisation.
+   Si une vidéo ne passe pas, on la réenregistre en la rejouant (shrink). Après trois échecs de suite, on n'essaie plus. */
+let cvP=null,fastKO=0;const canFast=()=>fastKO<3&&!!(window.VideoDecoder&&window.VideoEncoder);
+function loadConv(){return cvP||(cvP=new Promise((r,j)=>{const s=document.createElement('script');s.src='convert.js';s.onload=()=>window.WCSConvert?r():j({code:'nofast',why:'script'});s.onerror=()=>{cvP=null;j({code:'nofast',why:'script absent'})};document.head.appendChild(s)}))}
+async function lighten(file,onProg,ctl,q){
+  if(canFast()){
+    let stop=false;ctl.stop=()=>{stop=true};
+    try{await loadConv();if(stop)throw {code:'cancel'};const r=await WCSConvert(file,q,onProg,ctl);fastKO=0;return {...r,fast:true}}
+    catch(e){if(e&&(e.code==='cancel'||e.code==='hidden'))throw e;fastKO++;if(q.note)q.note('méthode rapide impossible : '+(e&&(e.why||e.code)));if(stop)throw {code:'cancel'}}
+  }
+  initSh();if(!sh)throw {code:'rec',why:'aucune méthode'};return shrink(file,onProg,ctl,q);
+}
 const jobs=[];let jobBusy=false;
 /* ---------- export d'un passage A–B avec la fiche ----------
    Sans A–B : vidéo entière. Si elle n'est ni recadrée ni en miroir, le fichier d'origine part tel quel, sans réenregistrement.
@@ -931,14 +943,14 @@ async function sameVid2(A,B,dur){
       for(const t of ts){const s=ev('seeked',4000);v.currentTime=t;await s;await sleep(80);if(Math.abs(v.currentTime-t)>0.6)throw new Error('seek');g.drawImage(v,0,0,24,24);const d=g.getImageData(0,0,24,24).data,a=[];for(let i=0;i<d.length;i+=4)a.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);out.push(a)}return out}
     finally{v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u)}};
   const ts=[.2,.5,.8].map(k=>Math.round(dur*k*100)/100);let a,b;
-  try{a=await shot(A,ts);b=await shot(B,ts)}catch(e){return '?'}
+  try{[a,b]=await Promise.all([shot(A,ts),shot(B,ts)])}catch(e){return '?'}
   return a.every((x,i)=>{const m=x.reduce((n,p)=>n+p,0)/x.length,d=x.reduce((n,p,j)=>n+Math.abs(p-b[i][j]),0)/x.length;return d<Math.max(8,m*.35)})?'oui':'non';
 }
 /* Ce que sync.js et alleger.js empruntent à l'appli : durée d'une vidéo, version allégée, comparaison, affichage. */
 function vidName(id){const g=inbox.find(x=>x.id===id);if(g)return galLabel(g);const p=passes.find(q=>(q.videos||[]).some(v=>v.id===id));return p?p.name:''}
-window.WCSVid={resume(){this.prime();runJobs(true)},can:()=>canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
+window.WCSVid={resume(){fastKO=Math.min(fastKO,2);this.prime();runJobs(true)},fast:canFast,can:()=>canFast()||canShrink()&&!!pickMT(),name:vidName,same:sameVid2,
   renew(id){const u=vURL.get(id);if(u&&!inUseURL(u)){vURL.delete(id);URL.revokeObjectURL(u)}},
-  prime(){initSh();primeAwake();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
+  prime(){primeAwake();if(canFast()&&!sh)return;initSh();if(sh&&sh.actx)sh.actx.resume().catch(()=>{})},
   probe:blob=>new Promise(res=>{const v=document.createElement('video'),u=URL.createObjectURL(blob);let t=0;const fin=d=>{clearTimeout(t);v.onloadedmetadata=v.onerror=null;v.removeAttribute('src');try{v.load()}catch(e){}URL.revokeObjectURL(u);res(d)};t=setTimeout(()=>fin(0),8000);v.preload='metadata';v.muted=true;v.playsInline=true;v.onloadedmetadata=()=>fin(isFinite(v.duration)?v.duration:0);v.onerror=()=>fin(0);v.src=u}),
   light:(blob,id,q)=>new Promise((ok,ko)=>{jobs.push({id:Math.random().toString(36).slice(2,10),file:blob,passId:'__sync',info:null,status:'queued',t:0,d:0,ctl:null,sync:{ok,ko,q,name:vidName(id)}});jobsChanged();runJobs(true)}),
   got(id){offline.add(id);document.querySelectorAll(`video[data-src="${id}"],.gimg[data-th="${id}"]`).forEach(el=>{delete el.dataset.h});hydrate();offStatus()}};
@@ -950,10 +962,10 @@ function runJobs(user){
   if(user)jobs.forEach(x=>{if(x.status==='blocked')x.status='queued'});
   const j=jobs.find(x=>x.status==='queued');
   if(!j){renderPill();return}
-  initSh();
-  if(!sh){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
+  if(!j.sync)initSh();
+  if(!sh&&!j.sync){jobs.forEach(x=>x.sync&&x.sync.ko({code:'rec'}));jobs.splice(0);jobsChanged();toast('Cet appareil ne sait pas compresser les vidéos : rogne-les dans Photos.');return}
   jobBusy=true;j.status='running';j.t=0;j.d=0;if(j.sync&&j.sync.q.go)j.sync.q.go();const ctl={};j.ctl=ctl;renderPill();updJobRow(j);
-  shrink(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync&&j.sync.q).then(async r=>{
+  (j.sync?lighten:shrink)(j.file,(t,d)=>{j.t=t;j.d=d;renderPill();updJobRow(j)},ctl,j.sync&&j.sync.q).then(async r=>{
     if(j.sync){if(j.status!=='cancel'){dropJob(j);j.sync.ok(r)}return}
     if(r.blob.size>MAXB)throw {code:'still'};
     if(j.status==='cancel')return;
